@@ -41,16 +41,34 @@ class BatchPayrollController {
     }
 
     async getBatchPrintData(batchId) {
-        const batchResult = await this.db.query('SELECT * FROM batch_payroll WHERE batch_payroll_id = $1', [batchId]);
-        const batch = batchResult.rows[0];
+        let batchResult = await this.db.query('SELECT * FROM batch_payroll WHERE batch_reference = $1', [batchId]);
+        let batch = batchResult.rows[0];
+        if (!batch && /^\d+$/.test(String(batchId))) {
+            batchResult = await this.db.query('SELECT * FROM batch_payroll WHERE id = $1', [batchId]);
+            batch = batchResult.rows[0];
+        }
         if (!batch) {
             throw new Error('Batch not found');
         }
 
-        const itemsResult = await this.db.query(
-            `SELECT bi.*, p.employee_id, ep.last_name, ep.first_name, p.date_start, p.date_end, p.total_days_worked, p.total_overtime_hours, p.total_allowance, p.total_leaves_usage, p.regular_holiday, p.special_holiday, p.total_income_tax, p.total_sss_payment, p.total_sss_loan_payment, p.total_philhealth_payment, p.total_pagibig_payment, p.total_pagibig_loan_payment, p.total_cash_loan_deductions, p.total_losses_damages, p.gross_deduction, p.starting_cash_loan, p.ending_cash_loan, p.starting_losses_damages, p.ending_losses_damages, p.net_pay FROM batch_payroll_items bi JOIN payroll p ON bi.payroll_id = p.payroll_id LEFT JOIN employee_profile ep ON p.employee_id = ep.employee_id WHERE bi.batch_payroll_id = $1 ORDER BY p.employee_id ASC`,
-            [batchId]
+        let itemsResult = await this.db.query(
+            `SELECT bi.*, p.employee_id, ep.last_name, ep.first_name, p.date_start, p.date_end, p.total_days_worked, p.total_overtime_hours, p.total_allowance, p.total_leaves_usage, p.regular_holiday, p.special_holiday, p.total_income_tax, p.total_sss_payment, p.total_sss_loan_payment, p.total_philhealth_payment, p.total_pagibig_payment, p.total_pagibig_loan_payment, p.total_cash_loan_deductions, p.total_losses_damages, p.gross_deduction, p.starting_cash_loan, p.ending_cash_loan, p.starting_losses_damages, p.ending_losses_damages, p.net_pay FROM batch_payroll_items bi JOIN payroll p ON bi.payroll_id = p.payroll_id LEFT JOIN employee_profile ep ON p.employee_id = ep.employee_id WHERE bi.batch_payroll_id = $1::text ORDER BY p.employee_id ASC`,
+            [batch.id]
         );
+
+        if (!itemsResult.rows || itemsResult.rows.length === 0) {
+            itemsResult = await this.db.query(
+                `SELECT p.payroll_id, p.employee_id, ep.last_name, ep.first_name, p.date_start, p.date_end, p.total_days_worked, p.total_overtime_hours, p.total_allowance, p.total_leaves_usage, p.regular_holiday, p.special_holiday, p.total_income_tax, p.total_sss_payment, p.total_sss_loan_payment, p.total_philhealth_payment, p.total_pagibig_payment, p.total_pagibig_loan_payment, p.total_cash_loan_deductions, p.total_losses_damages, p.gross_deduction, p.starting_cash_loan, p.ending_cash_loan, p.starting_losses_damages, p.ending_losses_damages, p.net_pay FROM payroll p LEFT JOIN employee_profile ep ON p.employee_id = ep.employee_id WHERE p.batch_payroll_id = $1 ORDER BY p.employee_id ASC`,
+                [batch.id]
+            );
+        }
+
+        if (!itemsResult.rows || itemsResult.rows.length === 0) {
+            itemsResult = await this.db.query(
+                `SELECT p.payroll_id, p.employee_id, ep.last_name, ep.first_name, p.date_start, p.date_end, p.total_days_worked, p.total_overtime_hours, p.total_allowance, p.total_leaves_usage, p.regular_holiday, p.special_holiday, p.total_income_tax, p.total_sss_payment, p.total_sss_loan_payment, p.total_philhealth_payment, p.total_pagibig_payment, p.total_pagibig_loan_payment, p.total_cash_loan_deductions, p.total_losses_damages, p.gross_deduction, p.starting_cash_loan, p.ending_cash_loan, p.starting_losses_damages, p.ending_losses_damages, p.net_pay FROM payroll p LEFT JOIN employee_profile ep ON p.employee_id = ep.employee_id WHERE p.date_start::date >= $1::date - INTERVAL '1 day' AND p.date_start::date <= $1::date + INTERVAL '1 day' AND p.date_end::date >= $2::date - INTERVAL '1 day' AND p.date_end::date <= $2::date + INTERVAL '1 day' ORDER BY p.employee_id ASC LIMIT $3`,
+                [batch.pay_period_start, batch.pay_period_end, batch.payroll_count || 100]
+            );
+        }
 
         const formatDate = (d) => {
             const date = new Date(d);
@@ -172,11 +190,11 @@ class BatchPayrollController {
 
             const updatedPayrolls = [];
             for (const payroll of payrollData.rows) {
-                await client.query("UPDATE payroll SET status = 'Paid', updated_at = CURRENT_TIMESTAMP WHERE payroll_id = $1", [payroll.payroll_id]);
+                await client.query("UPDATE payroll SET status = 'Paid', batch_payroll_id = $2, updated_at = CURRENT_TIMESTAMP WHERE payroll_id = $1", [payroll.payroll_id, batch.id]);
 
                 await client.query(
-                    'INSERT INTO batch_payroll_items (batch_payroll_id, payroll_id, employee_id) VALUES ($1, $2, $3)',
-                    [batch.batch_payroll_id, payroll.payroll_id, payroll.employee_id]
+'INSERT INTO batch_payroll_items (batch_payroll_id, payroll_id, employee_id) VALUES ($1, $2, $3)',
+[batch.id, payroll.payroll_id, payroll.employee_id]
                 );
 
                 if (Number(payroll.total_cash_loan_deductions) > 0) {
@@ -242,10 +260,24 @@ class BatchPayrollController {
             throw new Error('Batch not found');
         }
 
-        const itemsResult = await this.db.query(
-            `SELECT bi.*, p.employee_id, ep.last_name, ep.first_name, p.date_start, p.date_end, p.total_days_worked, p.total_overtime_hours, p.total_allowance, p.total_leaves_usage, p.regular_holiday, p.special_holiday, p.total_income_tax, p.total_sss_payment, p.total_sss_loan_payment, p.total_philhealth_payment, p.total_pagibig_payment, p.total_pagibig_loan_payment, p.total_cash_loan_deductions, p.total_losses_damages, p.gross_deduction, p.starting_cash_loan, p.ending_cash_loan, p.starting_losses_damages, p.ending_losses_damages, p.net_pay FROM batch_payroll_items bi JOIN payroll p ON bi.payroll_id = p.payroll_id LEFT JOIN employee_profile ep ON p.employee_id = ep.employee_id WHERE bi.batch_payroll_id = $1 ORDER BY p.employee_id ASC`,
-            [batchId]
+        let itemsResult = await this.db.query(
+            `SELECT bi.*, p.employee_id, ep.last_name, ep.first_name, p.date_start, p.date_end, p.total_days_worked, p.total_overtime_hours, p.total_allowance, p.total_leaves_usage, p.regular_holiday, p.special_holiday, p.total_income_tax, p.total_sss_payment, p.total_sss_loan_payment, p.total_philhealth_payment, p.total_pagibig_payment, p.total_pagibig_loan_payment, p.total_cash_loan_deductions, p.total_losses_damages, p.gross_deduction, p.starting_cash_loan, p.ending_cash_loan, p.starting_losses_damages, p.ending_losses_damages, p.net_pay FROM batch_payroll_items bi JOIN payroll p ON bi.payroll_id = p.payroll_id LEFT JOIN employee_profile ep ON p.employee_id = ep.employee_id WHERE bi.batch_payroll_id = $1::text ORDER BY p.employee_id ASC`,
+            [batch.id]
         );
+
+        if (!itemsResult.rows || itemsResult.rows.length === 0) {
+            itemsResult = await this.db.query(
+                `SELECT p.payroll_id, p.employee_id, ep.last_name, ep.first_name, p.date_start, p.date_end, p.total_days_worked, p.total_overtime_hours, p.total_allowance, p.total_leaves_usage, p.regular_holiday, p.special_holiday, p.total_income_tax, p.total_sss_payment, p.total_sss_loan_payment, p.total_philhealth_payment, p.total_pagibig_payment, p.total_pagibig_loan_payment, p.total_cash_loan_deductions, p.total_losses_damages, p.gross_deduction, p.starting_cash_loan, p.ending_cash_loan, p.starting_losses_damages, p.ending_losses_damages, p.net_pay FROM payroll p LEFT JOIN employee_profile ep ON p.employee_id = ep.employee_id WHERE p.batch_payroll_id = $1 ORDER BY p.employee_id ASC`,
+                [batch.id]
+            );
+        }
+
+        if (!itemsResult.rows || itemsResult.rows.length === 0) {
+            itemsResult = await this.db.query(
+                `SELECT p.payroll_id, p.employee_id, ep.last_name, ep.first_name, p.date_start, p.date_end, p.total_days_worked, p.total_overtime_hours, p.total_allowance, p.total_leaves_usage, p.regular_holiday, p.special_holiday, p.total_income_tax, p.total_sss_payment, p.total_sss_loan_payment, p.total_philhealth_payment, p.total_pagibig_payment, p.total_pagibig_loan_payment, p.total_cash_loan_deductions, p.total_losses_damages, p.gross_deduction, p.starting_cash_loan, p.ending_cash_loan, p.starting_losses_damages, p.ending_losses_damages, p.net_pay FROM payroll p LEFT JOIN employee_profile ep ON p.employee_id = ep.employee_id WHERE p.date_start::date >= $1::date - INTERVAL '1 day' AND p.date_start::date <= $1::date + INTERVAL '1 day' AND p.date_end::date >= $2::date - INTERVAL '1 day' AND p.date_end::date <= $2::date + INTERVAL '1 day' ORDER BY p.employee_id ASC LIMIT $3`,
+                [batch.pay_period_start, batch.pay_period_end, batch.payroll_count || 100]
+            );
+        }
         const items = itemsResult.rows;
 
         const formatDate = (d) => {
@@ -387,10 +419,24 @@ class BatchPayrollController {
             throw new Error('Batch not found');
         }
 
-        const itemsResult = await this.db.query(
-            `SELECT bi.*, p.employee_id, ep.last_name, ep.first_name, p.date_start, p.date_end, p.total_days_worked, p.total_overtime_hours, p.total_allowance, p.total_leaves_usage, p.regular_holiday, p.special_holiday, p.total_income_tax, p.total_sss_payment, p.total_sss_loan_payment, p.total_philhealth_payment, p.total_pagibig_payment, p.total_pagibig_loan_payment, p.total_cash_loan_deductions, p.total_losses_damages, p.net_pay FROM batch_payroll_items bi JOIN payroll p ON bi.payroll_id = p.payroll_id LEFT JOIN employee_profile ep ON p.employee_id = ep.employee_id WHERE bi.batch_payroll_id = $1 ORDER BY p.employee_id ASC`,
-            [batchId]
+        let itemsResult = await this.db.query(
+            `SELECT p.payroll_id, p.employee_id, ep.last_name, ep.first_name, p.date_start, p.date_end, p.total_days_worked, p.total_overtime_hours, p.total_allowance, p.total_leaves_usage, p.regular_holiday, p.special_holiday, p.total_income_tax, p.total_sss_payment, p.total_sss_loan_payment, p.total_philhealth_payment, p.total_pagibig_payment, p.total_pagibig_loan_payment, p.total_cash_loan_deductions, p.total_losses_damages, p.gross_deduction, p.starting_cash_loan, p.ending_cash_loan, p.starting_losses_damages, p.ending_losses_damages, p.net_pay FROM payroll p LEFT JOIN employee_profile ep ON p.employee_id = ep.employee_id WHERE p.batch_payroll_id = $1 ORDER BY p.employee_id ASC`,
+            [batch.batch_payroll_id]
         );
+
+        if (!itemsResult.rows || itemsResult.rows.length === 0) {
+            itemsResult = await this.db.query(
+                `SELECT bi.*, p.employee_id, ep.last_name, ep.first_name, p.date_start, p.date_end, p.total_days_worked, p.total_overtime_hours, p.total_allowance, p.total_leaves_usage, p.regular_holiday, p.special_holiday, p.total_income_tax, p.total_sss_payment, p.total_sss_loan_payment, p.total_philhealth_payment, p.total_pagibig_payment, p.total_pagibig_loan_payment, p.total_cash_loan_deductions, p.total_losses_damages, p.gross_deduction, p.starting_cash_loan, p.ending_cash_loan, p.starting_losses_damages, p.ending_losses_damages, p.net_pay FROM batch_payroll_items bi JOIN payroll p ON bi.payroll_id = p.payroll_id LEFT JOIN employee_profile ep ON p.employee_id = ep.employee_id WHERE bi.batch_payroll_id = $1::text ORDER BY p.employee_id ASC`,
+            [batch.id]
+            );
+        }
+
+        if (!itemsResult.rows || itemsResult.rows.length === 0) {
+            itemsResult = await this.db.query(
+                `SELECT p.payroll_id, p.employee_id, ep.last_name, ep.first_name, p.date_start, p.date_end, p.total_days_worked, p.total_overtime_hours, p.total_allowance, p.total_leaves_usage, p.regular_holiday, p.special_holiday, p.total_income_tax, p.total_sss_payment, p.total_sss_loan_payment, p.total_philhealth_payment, p.total_pagibig_payment, p.total_pagibig_loan_payment, p.total_cash_loan_deductions, p.total_losses_damages, p.gross_deduction, p.starting_cash_loan, p.ending_cash_loan, p.starting_losses_damages, p.ending_losses_damages, p.net_pay FROM payroll p LEFT JOIN employee_profile ep ON p.employee_id = ep.employee_id WHERE p.date_start::date >= $1::date - INTERVAL '1 day' AND p.date_start::date <= $1::date + INTERVAL '1 day' AND p.date_end::date >= $2::date - INTERVAL '1 day' AND p.date_end::date <= $2::date + INTERVAL '1 day' ORDER BY p.employee_id ASC LIMIT $3`,
+                [batch.pay_period_start, batch.pay_period_end, batch.payroll_count || 100]
+            );
+        }
         const items = itemsResult.rows;
 
         const formatDate = (d) => {

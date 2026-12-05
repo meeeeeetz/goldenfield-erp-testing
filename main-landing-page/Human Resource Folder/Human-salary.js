@@ -2894,7 +2894,7 @@ function initializeModule(contentArea) {
                     <td style="text-align: center; font-weight: 600; color: #16a34a;">${formatCurrency(batch.total_net_pay)}</td>
                     <td style="text-align: center;"><span style="background: ${batch.status === 'Paid' ? '#d4edda' : '#FFF3CD'}; color: ${batch.status === 'Paid' ? '#155724' : '#856404'}; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600;">${batch.status || 'Pending'}</span></td>
                     <td style="text-align: center; white-space: nowrap;">
-                        <button class="btn-primary print-payroll-btn" data-batch-id="${batch.batch_payroll_id}" style="padding: 4px 10px; font-size: 12px; cursor: pointer; flex: 1; min-width: 70px; text-align: center;">Print</button>
+                        <button class="btn-primary print-payroll-btn" data-batch-id="${batch.batch_reference || batch.id}" style="padding: 4px 10px; font-size: 12px; cursor: pointer; flex: 1; min-width: 70px; text-align: center;">Print</button>
                         <button class="btn-reject disburse-payroll-btn" data-batch-id="${batch.batch_payroll_id}" style="padding: 4px 10px; font-size: 12px; cursor: pointer; margin-left: 6px; background: #dc3545; color: white; border: none; border-radius: 4px; flex: 1; min-width: 70px; text-align: center;">Disburse</button>
                     </td>
                 </tr>

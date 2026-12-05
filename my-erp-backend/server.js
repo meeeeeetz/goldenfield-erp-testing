@@ -76,6 +76,10 @@ const turksBranchRoutes = require('./routes/metzelerRoutes/turks-branch-routes')
 const turksEmployeeRoutes = require('./routes/metzelerRoutes/turks-employee-routes');
 const turksScheduleRoutes = require('./routes/metzelerRoutes/turks-schedule-routes');
 const turksBranchStaffDayRoutes = require('./routes/metzelerRoutes/turks-branch-staff-day-routes');
+const turksEmployeeRequestRoutes = require('./routes/metzelerRoutes/turks-employee-request-routes');
+const turksBranchShiftsRoutes = require('./routes/metzelerRoutes/turks-branch-shifts-routes');
+const turksFinalScheduleRoutes = require('./routes/metzelerRoutes/turks-final-schedule-routes');
+const turksScheduleTemplateRoutes = require('./routes/metzelerRoutes/turks-schedule-template-routes');
 
 
 
@@ -135,6 +139,10 @@ app.use('/api/metzeler/turks/branches', turksBranchRoutes);
 app.use('/api/metzeler/turks/employees', turksEmployeeRoutes);
 app.use('/api/metzeler/turks/schedules', turksScheduleRoutes);
 app.use('/api/metzeler/turks/branch-staff-day', turksBranchStaffDayRoutes);
+app.use('/api/metzeler/turks/employee-requests', turksEmployeeRequestRoutes);
+app.use('/api/metzeler/turks/branch-shifts', turksBranchShiftsRoutes);
+app.use('/api/metzeler/turks/final-schedule', turksFinalScheduleRoutes);
+app.use('/api/metzeler/turks/schedule-templates', turksScheduleTemplateRoutes);
 app.use('/api/code-of-conduct', codeOfConductRoutes);
 app.use('/api/onboarding-documents', onboardingDocumentsRoutes);
 app.use('/api/vet-supplies-categories', vetSuppliesCategoriesRoutes);

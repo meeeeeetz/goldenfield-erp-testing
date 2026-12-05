@@ -64,11 +64,13 @@ class TurksEmployeeController {
                 te.employee_code,
                 te.employee_name,
                 te.employee_department,
+                tb.branch_name as department_name,
                 te.status,
                 te.created_by,
                 te.created_at,
                 te.updated_at
             FROM turks_employees te
+            LEFT JOIN turks_branches tb ON te.employee_department = tb.branch_code
             WHERE te.employee_code ILIKE $1 OR te.employee_name ILIKE $1
             ORDER BY te.updated_at DESC
             LIMIT 20
