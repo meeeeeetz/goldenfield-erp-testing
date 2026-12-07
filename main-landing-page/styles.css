@@ -1599,6 +1599,63 @@ body {
     max-width: 520px;
 }
 
+.movements-modal {
+    gap: 20px;
+}
+
+.movements-modal-content {
+    max-width: 520px;
+    width: 92%;
+}
+
+.movements-modal .modal-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.movements-modal .modal-field textarea {
+    width: 100%;
+    min-height: 80px;
+    padding: 10px;
+    border: 1px solid #D6D6D6;
+    border-radius: 6px;
+    font-size: 14px;
+    background: #fff;
+    color: #1a1f2e;
+    box-sizing: border-box;
+    resize: vertical;
+}
+
+.movements-modal .modal-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 6px;
+}
+
+.reconcile-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    text-align: center;
+    min-width: 70px;
+}
+
+.reconcile-badge.unreconciled {
+    background: #e74c3c;
+    color: #fff;
+}
+
+.reconcile-badge.reconciled {
+    background: #2ecc71;
+    color: #fff;
+}
+
 .receipt-modal .modal-content {
     max-width: 840px;
     width: 95%;

@@ -61,6 +61,7 @@ const gasOperatorRoutes = require('./routes/purchasingRoutes/gas-operator-routes
 const loanAccountRoutes = require('./routes/financeRoutes/loan-account-routes');
 const loanTransactionRoutes = require('./routes/financeRoutes/loan-transaction-routes');
 const expenseRoutes = require('./routes/financeRoutes/expenseRoutes');
+const movementsRoutes = require('./routes/financeRoutes/movementsRoutes');
 const layerBuildingsRoutes = require('./routes/operationRoutes/layer-buildings-routes');
 const layerBuildingsCullingRoutes = require('./routes/operationRoutes/layer-buildings-culling-routes');
 const pettyCashRoutes = require('./routes/operationRoutes/petty-cash-routes');
@@ -163,6 +164,7 @@ app.use('/api/gas-operators', gasOperatorRoutes);
 app.use('/api/loan-accounts', loanAccountRoutes);
 app.use('/api/loan-transactions', loanTransactionRoutes);
 app.use('/api/expenses', expenseRoutes);
+app.use('/api/movements', movementsRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/users', userManagementRoutes);
 app.use('/api/electric-bills', electricBillRoutes);

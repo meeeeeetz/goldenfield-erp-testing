@@ -12,6 +12,54 @@ ModuleComponents['finance-movements'] = (container) => {
                     <span class="btn-label">Record Movements</span>
                 </button>
             </div>
+            <div id="movements-modal" class="modal movements-modal" style="display: none;">
+                <div class="modal-content movements-modal-content">
+                    <div class="modal-header-row">
+                        <h3>Record Movement</h3>
+                        <button class="modal-close-btn" id="close-movements-modal">&times;</button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="modal-field">
+                            <label for="movement-id">Movement ID</label>
+                            <input type="text" id="movement-id" readonly value="MovID-1">
+                        </div>
+                        <div class="modal-field">
+                            <label for="movement-date">Date</label>
+                            <input type="date" id="movement-date">
+                        </div>
+                        <div class="modal-meta-row">
+                            <div class="modal-field">
+                                <label for="movement-source">Source</label>
+                                <select id="movement-source" class="modal-select">
+                                    <option value="">Select source account</option>
+                                </select>
+                            </div>
+                            <div class="modal-field">
+                                <label for="movement-recipient">Recipient</label>
+                                <select id="movement-recipient" class="modal-select">
+                                    <option value="">Select recipient account</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="modal-field">
+                            <label for="movement-amount">Amount</label>
+                            <input type="text" id="movement-amount" placeholder="0.00">
+                        </div>
+                        <div class="modal-field">
+                            <label for="movement-remarks">Remarks</label>
+                            <textarea id="movement-remarks" rows="3"></textarea>
+                        </div>
+                        <div class="modal-field">
+                            <label for="movement-check-details">Check Details</label>
+                            <input type="text" id="movement-check-details">
+                        </div>
+                        <div class="modal-actions">
+                            <button type="button" id="cancel-movements-btn" class="btn-secondary">Cancel</button>
+                            <button type="button" id="save-movement-btn" class="btn-primary">Save</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
             <div style="margin-top: 24px; display: flex; gap: 16px; align-items: stretch;">
                 <div class="card graph-placeholder" style="flex: 0 0 75%;">
                 <h3>Money movements</h3>
@@ -19,40 +67,34 @@ ModuleComponents['finance-movements'] = (container) => {
                     <table class="data-table product-table">
                         <thead>
                             <tr>
+                                <th>Movement ID</th>
                                 <th>Date</th>
+                                <th>Source</th>
+                                <th>Recipient</th>
                                 <th>Amount</th>
-                                <th>Source Account</th>
-                                <th>Recipient Account</th>
                                 <th>Remarks</th>
                                 <th>Check Details</th>
-                                <th>Status</th>
+                                <th>Source Reconcile</th>
+                                <th>Recipient Reconcile</th>
+                                <th>Created By</th>
                             </tr>
                         </thead>
-                        <tbody>
-                            <tr><td>2026-07-01</td><td>P 500,000.00</td><td>Main Account</td><td>Supplier A</td><td>Monthly payment</td><td>CHK-1001</td><td>Completed</td></tr>
-                            <tr><td>2026-07-02</td><td>P 250,000.00</td><td>Petty Cash</td><td>Employee Reimbursement</td><td>Travel expenses</td><td>CHK-1002</td><td>Completed</td></tr>
-                            <tr><td>2026-07-03</td><td>P 1,200,000.00</td><td>Main Account</td><td>Bank Loan Payment</td><td>Loan amortization</td><td>CHK-1003</td><td>Completed</td></tr>
-                            <tr><td>2026-07-04</td><td>P 75,000.00</td><td>Operations</td><td>Vendor B</td><td>Material purchase</td><td>CHK-1004</td><td>Pending</td></tr>
-                            <tr><td>2026-07-05</td><td>P 320,000.00</td><td>Sales Revenue</td><td>Main Account</td><td>Daily deposit</td><td>CHK-1005</td><td>Completed</td></tr>
-                            <tr><td>2026-07-06</td><td>P 180,000.00</td><td>Main Account</td><td>Utility Provider</td><td>Electric bill</td><td>CHK-1006</td><td>Completed</td></tr>
-                            <tr><td>2026-07-07</td><td>P 450,000.00</td><td>Main Account</td><td>Payroll</td><td>Monthly salaries</td><td>CHK-1007</td><td>Completed</td></tr>
-                            <tr><td>2026-07-08</td><td>P 95,000.00</td><td>Petty Cash</td><td>Office Supplies</td><td>Stationery</td><td>CHK-1008</td><td>Completed</td></tr>
-                            <tr><td>2026-07-09</td><td>P 600,000.00</td><td>Main Account</td><td>Equipment Finance</td><td>Machinery down payment</td><td>CHK-1009</td><td>Pending</td></tr>
-                            <tr><td>2026-07-10</td><td>P 210,000.00</td><td>Sales Revenue</td><td>Main Account</td><td>Daily deposit</td><td>CHK-1010</td><td>Completed</td></tr>
-                            <tr><td>2026-07-11</td><td>P 150,000.00</td><td>Main Account</td><td>Insurance Premium</td><td>Annual premium</td><td>CHK-1011</td><td>Completed</td></tr>
-                            <tr><td>2026-07-12</td><td>P 88,000.00</td><td>Operations</td><td>Maintenance</td><td>Repair works</td><td>CHK-1012</td><td>Pending</td></tr>
-                            <tr><td>2026-07-13</td><td>P 340,000.00</td><td>Main Account</td><td>Private Lender A</td><td>Loan payment</td><td>CHK-1013</td><td>Completed</td></tr>
-                            <tr><td>2026-07-14</td><td>P 120,000.00</td><td>Petty Cash</td><td>Transportation</td><td>Fuel and logistics</td><td>CHK-1014</td><td>Completed</td></tr>
-                            <tr><td>2026-07-15</td><td>P 275,000.00</td><td>Sales Revenue</td><td>Main Account</td><td>Daily deposit</td><td>CHK-1015</td><td>Completed</td></tr>
-                            <tr><td>2026-07-16</td><td>P 190,000.00</td><td>Main Account</td><td>Professional Fees</td><td>Legal services</td><td>CHK-1016</td><td>Pending</td></tr>
+                        <tbody id="movements-table-body">
                         </tbody>
                     </table>
                 </div>
-                <div class="pagination">
-                    <button class="page-btn">&laquo; Prev</button>
-                    <button class="page-btn active">1</button>
-                    <button class="page-btn">2</button>
-                    <button class="page-btn">Next &raquo;</button>
+                <div class="pagination" id="movements-pagination">
+                    <button class="page-btn" id="movements-first-btn" disabled>&laquo;&laquo; First</button>
+                    <button class="page-btn" id="movements-prev-btn" disabled>&laquo; Prev</button>
+                    <button class="page-btn active" id="movements-page-1">1</button>
+                    <button class="page-btn" id="movements-page-2">2</button>
+                    <button class="page-btn" id="movements-page-3">3</button>
+                    <button class="page-btn" id="movements-page-4">4</button>
+                    <button class="page-btn" id="movements-page-5">5</button>
+                    <button class="page-btn" id="movements-page-6">6</button>
+                    <button class="page-btn" id="movements-page-7">7</button>
+                    <button class="page-btn" id="movements-next-btn">Next &raquo;</button>
+                    <button class="page-btn" id="movements-last-btn" disabled>Last &raquo;&raquo;</button>
                 </div>
             </div>
             <div class="card graph-placeholder" style="flex: 1;">
@@ -91,6 +133,295 @@ ModuleComponents['finance-movements'] = (container) => {
         </div>
     </div>
     `;
+
+    const modal = document.getElementById('movements-modal');
+    const openBtn = document.getElementById('record-movement-btn');
+    const closeBtn = document.getElementById('close-movements-modal');
+    const cancelBtn = document.getElementById('cancel-movements-btn');
+    const closeModal = () => { if (modal) modal.style.display = 'none'; };
+
+    const maskAccountNo = (accNo) => {
+        const digits = (accNo || '').replace(/\D/g, '');
+        if (digits.length <= 4) return digits;
+        return '*'.repeat(digits.length - 4) + digits.slice(-4);
+    };
+
+    let bankAccountsMap = {};
+
+    const loadBankAccountsMap = async () => {
+        try {
+            const res = await fetch('/api/bank-accounts');
+            if (!res.ok) throw new Error('Failed to fetch bank accounts');
+            const accounts = await res.json();
+            bankAccountsMap = {};
+            accounts.forEach(acc => {
+                if (acc.bank_account_id) {
+                    bankAccountsMap[acc.bank_account_id] = `${acc.bank_code || ''} - ${maskAccountNo(acc.bank_account_number)}`;
+                }
+            });
+        } catch (err) {
+            console.error('Failed to load bank accounts map', err);
+        }
+    };
+
+    const resolveAccountLabel = (accountId) => {
+        if (!accountId) return '-';
+        return bankAccountsMap[accountId] || accountId;
+    };
+
+    const saveBtn = document.getElementById('save-movement-btn');
+
+    const formatAmount = (input) => {
+        let value = input.value.replace(/[^0-9.]/g, '');
+        const hasDecimal = value.includes('.');
+        const parts = value.split('.');
+        let intPart = parts[0].replace(/\D/g, '');
+        let decPart = parts.length > 1 ? parts[1].replace(/\D/g, '').slice(0, 2) : '';
+        intPart = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        input.value = hasDecimal ? intPart + '.' + decPart : intPart;
+    };
+
+    const setupAmountInput = () => {
+        const amountInput = document.getElementById('movement-amount');
+        if (!amountInput) return;
+        amountInput.addEventListener('input', (e) => formatAmount(amountInput));
+        amountInput.addEventListener('blur', () => {
+            const amountInput = document.getElementById('movement-amount');
+            if (amountInput.value && !amountInput.value.includes('.')) {
+                amountInput.value = amountInput.value + '.00';
+            }
+        });
+    };
+
+    setupAmountInput();
+
+    const loadNextMovementId = async () => {
+        const idInput = document.getElementById('movement-id');
+        if (!idInput) return;
+        try {
+            const res = await fetch('/api/movements/next-id');
+            if (res.ok) {
+                const data = await res.json();
+                idInput.value = data.movement_id || 'MovID-1';
+            }
+        } catch (err) {
+            console.error('Failed to load next movement id', err);
+        }
+    };
+
+    const loadActiveBankAccounts = async () => {
+        const sourceSelect = document.getElementById('movement-source');
+        const recipientSelect = document.getElementById('movement-recipient');
+        if (!sourceSelect || !recipientSelect) return;
+        try {
+            const res = await fetch('/api/bank-accounts');
+            if (!res.ok) throw new Error('Failed to fetch bank accounts');
+            const accounts = await res.json();
+            const active = accounts.filter(a => (a.status || '').toLowerCase() === 'active');
+            const options = active.map(acc => {
+                const label = `${acc.bank || 'Unknown Bank'} - ${maskAccountNo(acc.bank_account_number)}`;
+                return `<option value="${acc.bank_account_id || ''}">${label}</option>`;
+            }).join('');
+            sourceSelect.innerHTML = '<option value="">Select source account</option>' + options;
+            recipientSelect.innerHTML = '<option value="">Select recipient account</option>' + options;
+        } catch (err) {
+            console.error('Failed to load active bank accounts', err);
+        }
+    };
+
+    const getLoggedInUser = () => {
+        try {
+            const user = JSON.parse(localStorage.getItem('goldenfield_user') || '{}');
+            return user.email || user.username || 'Unknown';
+        } catch (e) {
+            return 'Unknown';
+        }
+    };
+
+    const renderMovements = (movements, page = 1, perPage = 10) => {
+        const tbody = document.getElementById('movements-table-body');
+        if (!tbody) return;
+        if (!movements || movements.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; color: #666; padding: 20px;">No movements recorded yet.</td></tr>';
+            return;
+        }
+        const start = (page - 1) * perPage;
+        const end = start + perPage;
+        const pageData = movements.slice(start, end);
+        tbody.innerHTML = pageData.map(m => `
+            <tr>
+                <td>${m.movement_id || '-'}</td>
+                <td>${m.date ? new Date(m.date).toLocaleDateString() : '-'}</td>
+                <td>${resolveAccountLabel(m.source)}</td>
+                <td>${resolveAccountLabel(m.recipient)}</td>
+                <td>P ${parseFloat(m.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                <td>${m.remarks || '-'}</td>
+                <td>${m.check_details || '-'}</td>
+                <td><span class="reconcile-badge ${(m.source_reconcile || 'Unreconciled').toLowerCase() === 'reconciled' ? 'reconciled' : 'unreconciled'}">${m.source_reconcile || 'Unreconciled'}</span></td>
+                <td><span class="reconcile-badge ${(m.recipient_reconcile || 'Unreconciled').toLowerCase() === 'reconciled' ? 'reconciled' : 'unreconciled'}">${m.recipient_reconcile || 'Unreconciled'}</span></td>
+                <td>${m.created_by || '-'}</td>
+            </tr>
+        `).join('');
+    };
+
+    const renderMovementsPagination = (movements, currentPage, perPage = 10) => {
+        const container = document.getElementById('movements-pagination');
+        if (!container) return;
+        const totalPages = Math.ceil(movements.length / perPage) || 1;
+        let html = '';
+        html += `<button class="page-btn" id="movements-first-btn" ${currentPage === 1 || totalPages <= 1 ? 'disabled' : ''}>&laquo;&laquo; First</button>`;
+        html += `<button class="page-btn" id="movements-prev-btn" ${currentPage === 1 || totalPages <= 1 ? 'disabled' : ''}>&laquo; Prev</button>`;
+
+        if (totalPages <= 7) {
+            for (let i = 1; i <= totalPages; i++) {
+                html += `<button class="page-btn ${i === currentPage ? 'active' : ''}" id="movements-page-${i}">${i}</button>`;
+            }
+        } else {
+            let startPage = Math.max(1, currentPage - 3);
+            let endPage = Math.min(totalPages, startPage + 6);
+            const actualStart = Math.max(1, endPage - 6);
+            for (let i = actualStart; i <= endPage; i++) {
+                html += `<button class="page-btn ${i === currentPage ? 'active' : ''}" id="movements-page-${i}">${i}</button>`;
+            }
+        }
+
+        html += `<button class="page-btn" id="movements-next-btn" ${currentPage >= totalPages || totalPages <= 1 ? 'disabled' : ''}>Next &raquo;</button>`;
+        html += `<button class="page-btn" id="movements-last-btn" ${currentPage >= totalPages || totalPages <= 1 ? 'disabled' : ''}>Last &raquo;&raquo;</button>`;
+        container.innerHTML = html;
+
+        document.getElementById('movements-first-btn')?.addEventListener('click', () => {
+            if (currentPage !== 1 && totalPages > 1) {
+                movementsCurrentPage = 1;
+                renderMovements(allMovementsData, movementsCurrentPage, perPage);
+                renderMovementsPagination(allMovementsData, movementsCurrentPage, perPage);
+            }
+        });
+
+        document.getElementById('movements-prev-btn')?.addEventListener('click', () => {
+            if (currentPage > 1 && totalPages > 1) {
+                movementsCurrentPage--;
+                renderMovements(allMovementsData, movementsCurrentPage, perPage);
+                renderMovementsPagination(allMovementsData, movementsCurrentPage, perPage);
+            }
+        });
+
+        document.getElementById('movements-next-btn')?.addEventListener('click', () => {
+            if (currentPage < totalPages && totalPages > 1) {
+                movementsCurrentPage++;
+                renderMovements(allMovementsData, movementsCurrentPage, perPage);
+                renderMovementsPagination(allMovementsData, movementsCurrentPage, perPage);
+            }
+        });
+
+        document.getElementById('movements-last-btn')?.addEventListener('click', () => {
+            if (currentPage !== totalPages && totalPages > 1) {
+                movementsCurrentPage = totalPages;
+                renderMovements(allMovementsData, movementsCurrentPage, perPage);
+                renderMovementsPagination(allMovementsData, movementsCurrentPage, perPage);
+            }
+        });
+
+        const pageCount = totalPages <= 7 ? totalPages : 7;
+        const startPage = totalPages <= 7 ? 1 : Math.max(1, currentPage - 3);
+        const endPage = totalPages <= 7 ? totalPages : Math.min(totalPages, startPage + 6);
+        for (let i = startPage; i <= endPage; i++) {
+            const btn = document.getElementById(`movements-page-${i}`);
+            if (btn) {
+                btn.addEventListener('click', () => {
+                    movementsCurrentPage = i;
+                    renderMovements(allMovementsData, movementsCurrentPage, perPage);
+                    renderMovementsPagination(allMovementsData, movementsCurrentPage, perPage);
+                });
+            }
+        }
+    };
+
+    let movementsCurrentPage = 1;
+    let movementsPerPage = 10;
+    let allMovementsData = [];
+
+    const loadMovements = async () => {
+        try {
+            const res = await fetch('/api/movements');
+            if (!res.ok) throw new Error('Failed to fetch movements');
+            allMovementsData = await res.json();
+            renderMovements(allMovementsData, movementsCurrentPage, movementsPerPage);
+            renderMovementsPagination(allMovementsData, movementsCurrentPage, movementsPerPage);
+        } catch (err) {
+            console.error('Failed to load movements', err);
+            const tbody = document.getElementById('movements-table-body');
+            if (tbody) tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; color: #e74c3c; padding: 20px;">Error loading movements.</td></tr>';
+        }
+    };
+
+    if (openBtn && modal) {
+        openBtn.addEventListener('click', async () => {
+            await loadNextMovementId();
+            loadActiveBankAccounts();
+            modal.style.display = 'flex';
+        });
+    }
+    if (closeBtn && modal) closeBtn.addEventListener('click', closeModal);
+    if (cancelBtn && modal) cancelBtn.addEventListener('click', closeModal);
+    if (saveBtn && modal) {
+        saveBtn.addEventListener('click', async () => {
+            const movementId = document.getElementById('movement-id').value;
+            const date = document.getElementById('movement-date').value;
+            const source = document.getElementById('movement-source').value;
+            const recipient = document.getElementById('movement-recipient').value;
+            const amount = document.getElementById('movement-amount').value.replace(/,/g, '');
+            const remarks = document.getElementById('movement-remarks').value;
+            const checkDetails = document.getElementById('movement-check-details').value;
+
+            if (!date || !source || !recipient || !amount) {
+                alert('Please fill in Date, Source, Recipient, and Amount');
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/movements', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        movement_id: movementId,
+                        date,
+                        source,
+                        recipient,
+                        amount: parseFloat(amount),
+                        remarks,
+                        check_details: checkDetails,
+                        created_by: getLoggedInUser()
+                    })
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    alert('Movement saved successfully');
+                    closeModal();
+                    document.getElementById('movement-date').value = '';
+                    document.getElementById('movement-source').value = '';
+                    document.getElementById('movement-recipient').value = '';
+                    document.getElementById('movement-amount').value = '';
+                    document.getElementById('movement-remarks').value = '';
+                    document.getElementById('movement-check-details').value = '';
+                    movementsCurrentPage = 1;
+                    await loadMovements();
+                } else {
+                    const errData = await res.json().catch(() => ({}));
+                    alert('Error saving movement: ' + (errData.error || 'Unknown error'));
+                }
+            } catch (err) {
+                console.error('Failed to save movement', err);
+                alert('Error saving movement: ' + err.message);
+            }
+        });
+    }
+    const initMovements = async () => {
+        await loadBankAccountsMap();
+        await loadMovements();
+    };
+
+    initMovements();
+    if (modal) modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
 };
 
 function initializeModule(contentArea) {
