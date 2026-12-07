@@ -255,8 +255,8 @@ function initAccountsCarousel() {
 
 function initializeModule(contentArea) {
     const currentTab = window.__currentTabId || 'finance';
-    const render = ModuleComponents[currentTab] || ModuleComponents['finance'];
-    render(contentArea);
+    const render = ModuleComponents['finance-bank-management'] || ModuleComponents[currentTab];
+    if (typeof render === 'function') render(contentArea);
     loadAccountsCarousel();
     loadBankAccountsTable();
 

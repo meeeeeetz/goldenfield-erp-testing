@@ -23,6 +23,16 @@ router.get('/next-id', authenticateToken, async (req, res) => {
     }
 });
 
+router.get('/unreconciled', async (req, res) => {
+    try {
+        const codes = (req.query.codes || '').split(',').map(c => c.trim()).filter(Boolean);
+        const expenses = await controller.getUnreconciledByCodes(codes);
+        res.json(expenses);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
 router.get('/:id', authenticateToken, async (req, res) => {
     try {
         const expense = await controller.getExpenseById(req.params.id);

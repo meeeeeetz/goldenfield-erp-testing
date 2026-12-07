@@ -15,12 +15,28 @@ class ProductListController {
         return result;
     }
 
+    async productIdExists(productId) {
+        const query = 'SELECT 1 FROM product_list WHERE product_id = $1 LIMIT 1';
+        const result = await this.db.query(query, [productId]);
+        return result.rows.length > 0;
+    }
+
     async addProduct(productData) {
         const { product_id, product, remarks, egg_category, no_of_eggs, egg_tray_used, status } = productData;
         const query = `
             INSERT INTO product_list 
             (product_id, product, remarks, egg_category, no_of_eggs, egg_tray_used, status) 
             VALUES ($1, $2, $3, $4, $5, $6, $7)
+            ON CONFLICT (product_id) 
+            DO UPDATE SET 
+                product = EXCLUDED.product,
+                remarks = EXCLUDED.remarks,
+                egg_category = EXCLUDED.egg_category,
+                no_of_eggs = EXCLUDED.no_of_eggs,
+                egg_tray_used = EXCLUDED.egg_tray_used,
+                status = EXCLUDED.status,
+                updated_at = CURRENT_TIMESTAMP
+            RETURNING *
         `;
         const result = await this.db.query(query, [
             product_id, 
@@ -60,17 +76,21 @@ class ProductListController {
     }
 
     async getNextProductId() {
-        const query = 'SELECT product_id FROM product_list ORDER BY id DESC LIMIT 1';
+        const query = 'SELECT product_id FROM product_list';
         const result = await this.db.query(query);
-        if (result.rows.length > 0) {
-            const lastId = result.rows[0].product_id;
-            const match = lastId.match(/ProID-(\d+)/);
+        const used = new Set();
+        let maxNum = 0;
+        for (const row of result.rows) {
+            const match = (row.product_id || '').match(/ProID-(\d+)/);
             if (match) {
-                const nextNum = parseInt(match[1]) + 1;
-                return 'ProID-' + String(nextNum).padStart(4, '0');
+                const n = parseInt(match[1], 10);
+                used.add(n);
+                if (n > maxNum) maxNum = n;
             }
         }
-        return 'ProID-0001';
+        let nextNum = maxNum + 1;
+        while (used.has(nextNum)) nextNum++;
+        return 'ProID-' + String(nextNum).padStart(4, '0');
     }
 
     async getActiveCustomers() {

@@ -234,9 +234,9 @@ class BatchPayrollController {
 
             await client.query(
                 `INSERT INTO expenses 
-                (expense_list_id, tracking_id, date, accounting_code, expense_type, description, remarks, total_amount, account_source, cleared_date, status) 
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-                [transactionExpenseId, batchReference, payPeriodEnd || new Date().toISOString().split('T')[0], '5120', 'Direct Farm Labor & Overtime', expenseDescription, expenseRemarks, totalNetPay.toFixed(2), null, null, 'Pending']
+                (expense_list_id, tracking_id, date, accounting_code, expense_type, description, remarks, total_amount, account_source, cleared_date, status, reconcile_status) 
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+                [transactionExpenseId, batchReference, payPeriodEnd || new Date().toISOString().split('T')[0], '5120', 'Direct Farm Labor & Overtime', expenseDescription, expenseRemarks, totalNetPay.toFixed(2), null, null, 'Pending', 'Unreconciled']
             );
 
             await client.query('COMMIT');

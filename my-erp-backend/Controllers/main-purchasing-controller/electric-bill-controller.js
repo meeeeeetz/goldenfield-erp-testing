@@ -110,7 +110,8 @@ class ElectricBillController {
                 total_amount: amount,
                 account_source: accountSource,
                 cleared_date: payment_date || null,
-                status: 'Pending'
+                status: 'Pending',
+                reconcile_status: 'Unreconciled'
             });
         } catch (expenseError) {
             console.error('Failed to create expense record:', expenseError);

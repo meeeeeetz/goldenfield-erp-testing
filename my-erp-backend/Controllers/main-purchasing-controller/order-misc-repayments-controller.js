@@ -72,7 +72,8 @@ class OrderMiscRepaymentsController {
                     total_amount: null,
                     account_source: bank_source || null,
                     cleared_date: date,
-                    status: 'Pending'
+                    status: 'Pending',
+                    reconcile_status: 'Unreconciled'
                 });
             }
 

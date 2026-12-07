@@ -98,7 +98,8 @@ class OrderEggTrayController {
                 total_amount: total_price || 0,
                 account_source: null,
                 cleared_date: null,
-                status: 'Pending'
+                status: 'Pending',
+                reconcile_status: 'Unreconciled'
             });
         } catch (expenseErr) {
             console.error('Failed to create expense for order', order_id, expenseErr);

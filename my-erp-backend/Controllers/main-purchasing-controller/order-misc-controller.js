@@ -65,7 +65,8 @@ class OrderMiscController {
                 total_amount: parseFloat(grand_total) || 0,
                 account_source: null,
                 cleared_date: null,
-                status: 'Pending'
+                status: 'Pending',
+                reconcile_status: 'Unreconciled'
             });
 
             const itemsResult = await this.db.query('SELECT * FROM order_misc_items WHERE order_id = $1', [order_id]);

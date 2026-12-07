@@ -59,7 +59,8 @@ class PettyCashController {
                 total_amount: parseFloat(replenish_amount || 0),
                 account_source: source || null,
                 cleared_date: date,
-                status: 'Pending'
+                status: 'Pending',
+                reconcile_status: 'Unreconciled'
             });
 
             await client.query('COMMIT');
@@ -112,7 +113,8 @@ class PettyCashController {
                 total_amount: parseFloat(amount || 0),
                 account_source: null,
                 cleared_date: null,
-                status: status || 'Pending'
+                status: status || 'Pending',
+                reconcile_status: 'Unreconciled'
             });
 
             await client.query('COMMIT');
@@ -140,11 +142,11 @@ class PettyCashController {
     }
 
     async _addExpenseClient(client, expenseData) {
-        const { expense_list_id, tracking_id, date, accounting_code, expense_type, description, remarks, total_amount, account_source, cleared_date, status } = expenseData;
+        const { expense_list_id, tracking_id, date, accounting_code, expense_type, description, remarks, total_amount, account_source, cleared_date, status, reconcile_status } = expenseData;
         const query = `
             INSERT INTO expenses 
-            (expense_list_id, tracking_id, date, accounting_code, expense_type, description, remarks, total_amount, account_source, cleared_date, status) 
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+            (expense_list_id, tracking_id, date, accounting_code, expense_type, description, remarks, total_amount, account_source, cleared_date, status, reconcile_status) 
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
             RETURNING *
         `;
         const result = await client.query(query, [
@@ -158,7 +160,8 @@ class PettyCashController {
             total_amount,
             account_source,
             cleared_date,
-            status
+            status,
+            reconcile_status || 'Unreconciled'
         ]);
         return result.rows[0];
     }

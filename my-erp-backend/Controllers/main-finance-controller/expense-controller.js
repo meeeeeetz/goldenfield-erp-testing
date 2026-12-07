@@ -50,11 +50,11 @@ class ExpenseController {
     }
 
     async addExpense(expenseData) {
-        const { expense_list_id, tracking_id, date, accounting_code, expense_type, description, remarks, total_amount, account_source, cleared_date, status } = expenseData;
+        const { expense_list_id, tracking_id, date, accounting_code, expense_type, description, remarks, total_amount, account_source, cleared_date, status, reconcile_status } = expenseData;
         const query = `
             INSERT INTO expenses 
-            (expense_list_id, tracking_id, date, accounting_code, expense_type, description, remarks, total_amount, account_source, cleared_date, status) 
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+            (expense_list_id, tracking_id, date, accounting_code, expense_type, description, remarks, total_amount, account_source, cleared_date, status, reconcile_status) 
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
             RETURNING *
         `;
         const result = await this.db.query(query, [
@@ -68,13 +68,14 @@ class ExpenseController {
             total_amount,
             account_source,
             cleared_date,
-            status
+            status,
+            reconcile_status || 'Unreconciled'
         ]);
         return result.rows[0];
     }
 
     async updateExpense(id, expenseData) {
-        const { expense_list_id, tracking_id, date, accounting_code, expense_type, description, remarks, total_amount, account_source, cleared_date, status } = expenseData;
+        const { expense_list_id, tracking_id, date, accounting_code, expense_type, description, remarks, total_amount, account_source, cleared_date, status, reconcile_status } = expenseData;
         
         const updates = [];
         const values = [];
@@ -91,6 +92,7 @@ class ExpenseController {
         if (account_source !== undefined) { updates.push(`account_source = $${counter++}`); values.push(account_source || null); }
         if (cleared_date !== undefined) { updates.push(`cleared_date = $${counter++}`); values.push(cleared_date || null); }
         if (status !== undefined) { updates.push(`status = $${counter++}`); values.push(status); }
+        if (reconcile_status !== undefined) { updates.push(`reconcile_status = $${counter++}`); values.push(reconcile_status); }
 
         updates.push(`updated_at = CURRENT_TIMESTAMP`);
         values.push(id);
@@ -120,7 +122,7 @@ class ExpenseController {
     }
 
     async updateExpenseByTrackingId(trackingId, expenseData) {
-        const { date, accounting_code, expense_type, description, remarks, total_amount, account_source, cleared_date, status } = expenseData;
+        const { date, accounting_code, expense_type, description, remarks, total_amount, account_source, cleared_date, status, reconcile_status } = expenseData;
         
         const updates = [];
         const values = [];
@@ -135,6 +137,7 @@ class ExpenseController {
         if (account_source !== undefined) { updates.push(`account_source = $${counter++}`); values.push(account_source || null); }
         if (cleared_date !== undefined) { updates.push(`cleared_date = $${counter++}`); values.push(cleared_date || null); }
         if (status !== undefined) { updates.push(`status = $${counter++}`); values.push(status); }
+        if (reconcile_status !== undefined) { updates.push(`reconcile_status = $${counter++}`); values.push(reconcile_status); }
 
         updates.push(`updated_at = CURRENT_TIMESTAMP`);
         values.push(trackingId);
@@ -148,6 +151,19 @@ class ExpenseController {
         
         const result = await this.db.query(query, values);
         return result.rows[0];
+    }
+    async getUnreconciledByCodes(codes) {
+        const query = `
+            SELECT e.*, ba.bank_code, ba.bank_account_number, ba.bank
+            FROM expenses e
+            LEFT JOIN bank_accounts ba ON e.account_source = ba.bank_code
+            WHERE e.accounting_code = ANY($1::text[])
+              AND COALESCE(e.reconcile_status, 'Unreconciled') = 'Unreconciled'
+              AND e.status = 'Cleared'
+            ORDER BY e.date DESC, e.created_at DESC
+        `;
+        const result = await this.db.query(query, [codes]);
+        return result.rows;
     }
 }
 

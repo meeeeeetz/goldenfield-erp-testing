@@ -77,22 +77,23 @@ ModuleComponents['finance-expenses'] = (container) => {
                             <th>Remarks</th>
                             <th>Total Amount</th>
                             <th>Account Source</th>
-                            <th>Cleared Date</th>
-                            <th>Status</th>
+                            <th class="sortable" data-column="cleared_date">Cleared Date <span class="sort-arrow">&#8645;</span></th>
+                            <th class="sortable" data-column="status">Status <span class="sort-arrow">&#8645;</span></th>
+                            <th class="sortable" data-column="reconcile_status">Reconcile <span class="sort-arrow">&#8645;</span></th>
                             <th style="color: #e74c3c;">Delete</th>
                         </tr>
                     </thead>
                     <tbody id="expense-list-body">
-                        <tr class="empty-row"><td colspan="12" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
-                        <tr class="empty-row"><td colspan="12" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
-                        <tr class="empty-row"><td colspan="12" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
-                        <tr class="empty-row"><td colspan="12" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
-                        <tr class="empty-row"><td colspan="12" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
-                        <tr class="empty-row"><td colspan="12" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
-                        <tr class="empty-row"><td colspan="12" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
-                        <tr class="empty-row"><td colspan="12" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
-                        <tr class="empty-row"><td colspan="12" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
-                        <tr class="empty-row"><td colspan="12" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                        <tr class="empty-row"><td colspan="13" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                        <tr class="empty-row"><td colspan="13" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                        <tr class="empty-row"><td colspan="13" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                        <tr class="empty-row"><td colspan="13" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                        <tr class="empty-row"><td colspan="13" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                        <tr class="empty-row"><td colspan="13" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                        <tr class="empty-row"><td colspan="13" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                        <tr class="empty-row"><td colspan="13" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                        <tr class="empty-row"><td colspan="13" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                        <tr class="empty-row"><td colspan="13" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
                     </tbody>
                 </table>
                 <div class="pagination" id="expense-list-pagination">
@@ -454,7 +455,7 @@ async function loadExpenses() {
         updatePendingAccountsCard();
     } catch (err) {
         console.error('Failed to load expenses', err);
-        tbody.innerHTML = '<tr><td colspan="12" style="text-align:center; color: #e74c3c;">Failed to load data</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="13" style="text-align:center; color: #e74c3c;">Failed to load data</td></tr>';
     }
 }
 
@@ -652,13 +653,40 @@ function filterExpenses() {
         const pageData = displayData.slice(start, end);
 
         if (pageData.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;">No expenses found</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="13" style="text-align:center;">No expenses found</td></tr>';
             renderExpenseListPagination(computedTotalPages);
             updateSortIndicators();
             return;
         }
 
-        tbody.innerHTML = pageData.map(exp => `
+        tbody.innerHTML = pageData.map(exp => {
+            const status = exp.status || '-';
+            let statusClass = '';
+            let statusDisplay = status;
+            const statusLower = status.toLowerCase();
+            if (statusLower === 'cleared on petty cash') {
+                statusClass = 'status-badge status-cleared-petty';
+                statusDisplay = 'Cleared on Petty Cash';
+            } else if (statusLower === 'cleared') {
+                statusClass = 'status-badge status-cleared';
+            } else if (statusLower === 'pending') {
+                statusClass = 'status-badge status-pending';
+            }
+
+            // Reconcile status
+            const reconcileStatus = exp.reconcile_status || 'Unreconciled';
+            let reconcileClass = '';
+            let reconcileDisplay = reconcileStatus;
+            const reconcileLower = reconcileStatus.toLowerCase();
+            if (reconcileLower === 'unreconciled') {
+                reconcileClass = 'reconcile-status reconcile-unreconciled';
+            } else if (reconcileLower === 'reconciled') {
+                reconcileClass = 'reconcile-status reconcile-reconciled';
+            } else {
+                reconcileClass = 'reconcile-status reconcile-unreconciled';
+            }
+
+            return `
             <tr>
                 <td>${exp.expense_list_id || '-'}</td>
                 <td>${exp.tracking_id || '-'}</td>
@@ -670,10 +698,12 @@ function filterExpenses() {
                 <td>${Number(exp.total_amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                 <td>${exp.bank_code || (exp.account_source || '-')}</td>
                 <td>${formatDateLocal(exp.cleared_date)}</td>
-                <td>${exp.status || '-'}</td>
+                <td><span class="${statusClass}">${statusDisplay}</span></td>
+                <td style="text-align: center;"><span class="${reconcileClass}">${reconcileDisplay}</span></td>
                 <td style="text-align: center; color: #e74c3c; font-weight: bold; cursor: pointer; font-size: 20px; padding: 8px;"><span class="delete-expense-btn" data-expense-id="${exp.id}" style="cursor: pointer;">&times;</span></td>
             </tr>
-        `).join('');
+        `;
+        }).join('');
 
         renderExpenseListPagination(computedTotalPages);
         updateSortIndicators();

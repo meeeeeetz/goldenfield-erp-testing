@@ -61,6 +61,7 @@ ModuleComponents['finance-bank-statement'] = (container) => {
                             <th style="border: 1px solid #ddd; padding: 5px; text-align: center; line-height: 1.4; font-size: 14px; font-weight: 700;">Debit</th>
                             <th style="border: 1px solid #ddd; padding: 5px; text-align: center; line-height: 1.4; font-size: 14px; font-weight: 700;">Credit</th>
                             <th style="border: 1px solid #ddd; padding: 5px; text-align: center; line-height: 1.4; font-size: 14px; font-weight: 700;">Balance</th>
+                            <th style="border: 1px solid #ddd; padding: 5px; text-align: center; line-height: 1.4; font-size: 14px; font-weight: 700;">Tagged</th>
                             <th style="border: 1px solid #ddd; padding: 5px; text-align: center; line-height: 1.4; font-size: 14px; font-weight: 700; width: 80px;">Action</th>
                         </tr>
                     </thead>
@@ -69,6 +70,26 @@ ModuleComponents['finance-bank-statement'] = (container) => {
                 </table>
                 </div>
             </div>
+
+<div id="reconcile-modal" class="modal" style="display:none;">
+            <div class="modal-content passbook-modal-content" style="max-width:50vw;width:50vw;display:flex;flex-direction:column;">
+                <div class="modal-header-row">
+                    <h3>Reconcile</h3>
+                    <button class="modal-close-btn" id="close-reconcile-modal">&times;</button>
+                </div>
+                <div class="modal-meta-row" style="flex-direction:row;gap:8px;flex-wrap:wrap;">
+                    <div class="modal-field"><label>Date:</label><input type="text" id="reconcile-date" readonly></div>
+                    <div class="modal-field"><label>Debit:</label><input type="text" id="reconcile-debit" readonly></div>
+                    <div class="modal-field"><label>Credit:</label><input type="text" id="reconcile-credit" readonly></div>
+<div class="modal-field" id="reconcile-debit-cat-wrap" style="display:none;"><label>Debit Category:</label><select id="reconcile-debit-cat"><option value="">Select</option><option>Feeds</option><option>Electricity</option><option>Egg Tray</option><option>Veterinary Supplies</option><option>Ready-To-Lay</option><option>Other Expenses</option><option>Salary</option><option>Movements</option></select></div>
+                    <div class="modal-field" id="reconcile-credit-cat-wrap" style="display:none;"><label>Credit Category:</label><select id="reconcile-credit-cat"><option value="">Select</option><option>Sales</option><option>Movements</option></select></div>
+                </div>
+                <div class="modal-field" id="reconcile-debit-item-wrap" style="display:none;width:100%;margin-top:8px;"><label>Unreconciled Record:</label><select id="reconcile-debit-item" style="width:100%;"><option value="">Select</option></select></div>
+                <div class="modal-field" id="reconcile-credit-item-wrap" style="display:none;width:100%;margin-top:8px;"><label>Unreconciled Record:</label><select id="reconcile-credit-item" style="width:100%;"><option value="">Select</option></select></div>
+<div id="reconcile-selected-wrap" style="display:none;margin-top:8px;"><table id="reconcile-selected-table" style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr style="background:#f4f5f7;"><th style="border:1px solid #ddd;padding:4px;">Expense ID</th><th style="border:1px solid #ddd;padding:4px;">Tracking ID</th><th style="border:1px solid #ddd;padding:4px;">Date</th><th style="border:1px solid #ddd;padding:4px;">Amount</th><th style="border:1px solid #ddd;padding:4px;">X</th></tr></thead><tbody id="reconcile-selected-body"><tr><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td></tr><tr><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td></tr><tr><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td></tr><tr><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td></tr><tr><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td></tr></tbody></table></div>
+                <div style="text-align:right;margin-top:12px;"><button class="btn-primary" id="save-reconcile-btn" style="background:#FFD000;color:#1a1f2e;border:none;padding:10px 20px;border-radius:6px;font-weight:600;cursor:pointer;">Save</button></div>
+            </div>
+        </div>
 
         <div id="upload-passbook-modal" class="modal" style="display:none;">
             <div class="modal-content passbook-modal-content">
@@ -301,7 +322,7 @@ function initializeModule(contentArea) {
                 const data = await res.json();
                 const statements = data.statements || [];
                 if (statements.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="6" style="border: 1px solid #ddd; padding: 8px; text-align: center; color: #999;">No records found</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="7" style="border: 1px solid #ddd; padding: 8px; text-align: center; color: #999;">No records found</td></tr>';
                     return;
                 }
                 tbody.innerHTML = statements.map((s, i) => {
@@ -316,6 +337,7 @@ function initializeModule(contentArea) {
                             <td style="border: 1px solid #ddd; padding: 5px; height: 20px; line-height: 1.4; font-size: 14px; text-align: right;">${debit}</td>
                             <td style="border: 1px solid #ddd; padding: 5px; height: 20px; line-height: 1.4; font-size: 14px; text-align: right;">${credit}</td>
                             <td style="border: 1px solid #ddd; padding: 5px; height: 20px; line-height: 1.4; font-size: 14px; text-align: right;">${balance}</td>
+                            <td style="border: 1px solid #ddd; padding: 5px; height: 20px; line-height: 1.4; font-size: 14px;"></td>
                             <td style="border: 1px solid #ddd; padding: 5px; height: 20px; line-height: 1.4; font-size: 14px; text-align: center;">
                                 <button type="button" class="reconcile-btn" data-id="${s.statement_id}" style="padding: 3px 10px; border-radius: 5px; border: 1px solid #ddd; background: #FFD000; color: #1a1f2e; font-weight: 600; font-size: 12px; cursor: pointer;">Reconcile</button>
                             </td>
@@ -596,6 +618,131 @@ function initializeModule(contentArea) {
             uploadZone.style.display = 'flex';
         });
     }
+
+const reconcileModal = document.getElementById('reconcile-modal');
+    const closeReconcileBtn = document.getElementById('close-reconcile-modal');
+if (closeReconcileBtn && reconcileModal) closeReconcileBtn.addEventListener('click', () => { reconcileModal.style.display = 'none'; resetReconcileModal(); });
+    if (reconcileModal) reconcileModal.addEventListener('click', (e) => { if (e.target === reconcileModal) { reconcileModal.style.display = 'none'; resetReconcileModal(); } });
+    function resetReconcileModal() {
+        document.getElementById('reconcile-date').value = '';
+        document.getElementById('reconcile-debit').value = '';
+        document.getElementById('reconcile-credit').value = '';
+        const ic = document.getElementById('reconcile-debit-cat'); if (ic) ic.value = '';
+        const iw = document.getElementById('reconcile-debit-item-wrap'); if (iw) iw.style.display = 'none';
+        const ciw = document.getElementById('reconcile-credit-item-wrap'); if (ciw) ciw.style.display = 'none';
+        const wrap = document.getElementById('reconcile-selected-wrap'); if (wrap) wrap.style.display = 'none';
+        const is = document.getElementById('reconcile-debit-item'); if (is) is.innerHTML = '<option value="">Select</option>';
+        const cc = document.getElementById('reconcile-credit-cat-wrap'); if (cc) cc.style.display = 'none';
+        const dc = document.getElementById('reconcile-debit-cat-wrap'); if (dc) dc.style.display = 'none';
+        const tb = document.getElementById('reconcile-selected-body'); if (tb) tb.innerHTML = Array(5).fill('<tr><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td><td style="border:1px solid #ddd;padding:4px;">&nbsp;</td></tr>').join('');
+    }
+    const detailsBody = document.getElementById('passbook-details-body');
+    if (detailsBody) {
+        detailsBody.addEventListener('click', (e) => {
+            const btn = e.target.closest('.reconcile-btn');
+            if (!btn) return;
+            const row = btn.closest('tr');
+            const cells = row.querySelectorAll('td');
+            document.getElementById('reconcile-date').value = cells[1].textContent.trim();
+            document.getElementById('reconcile-debit').value = cells[2].textContent.trim();
+            document.getElementById('reconcile-credit').value = cells[3].textContent.trim();
+            const debit = cells[2].textContent.trim();
+            const credit = cells[3].textContent.trim();
+            const debitWrap = document.getElementById('reconcile-debit-cat-wrap');
+            const creditWrap = document.getElementById('reconcile-credit-cat-wrap');
+            const itemWrap = document.getElementById('reconcile-debit-item-wrap');
+            if (debitWrap) debitWrap.style.display = (debit && debit !== '0.00' && debit !== '') ? '' : 'none';
+            if (creditWrap) creditWrap.style.display = (credit && credit !== '0.00' && credit !== '') ? '' : 'none';
+            if (itemWrap) itemWrap.style.display = 'none';
+            const wrap = document.getElementById('reconcile-selected-wrap');
+            if (wrap) wrap.style.display = (debit && debit !== '0.00' && debit !== '') ? '' : 'none';
+            if (reconcileModal) reconcileModal.style.display = 'flex';
+        });
+    }
+const debitCat = document.getElementById('reconcile-debit-cat');
+    const itemWrap = document.getElementById('reconcile-debit-item-wrap');
+    const itemSelect = document.getElementById('reconcile-debit-item');
+    const categoryCodes = {
+        'Feeds': ['5110'],
+        'Electricity': ['5130'],
+        'Egg Tray': ['5140'],
+        'Veterinary Supplies': ['5115'],
+        'Ready-To-Lay': ['5105'],
+        'Other Expenses': ['5150','5210','6110','6120','6130','6210','6220','6230','6240','6250','6310','6320','6330','6340','7110','7120','7130','7140'],
+        'Salary': ['5120'],
+        'Movements': []
+    };
+    if (debitCat && itemWrap && itemSelect) {
+        debitCat.addEventListener('change', async () => {
+            itemWrap.style.display = debitCat.value ? '' : 'none';
+            itemSelect.innerHTML = '<option value="">Select</option>';
+            const codes = categoryCodes[debitCat.value] || [];
+            if (codes.length === 0) return;
+            try {
+                const res = await fetch('/api/expenses/unreconciled?codes=' + encodeURIComponent(codes.join(',')));
+                if (res.ok) {
+                    const data = await res.json();
+                    data.forEach(e => {
+                        const opt = document.createElement('option');
+                        opt.value = e.id;
+                        opt.textContent = (e.expense_list_id || '') + ' - ' + (e.tracking_id || '') + ' - ' + (e.date ? new Date(e.date).toLocaleDateString() : '') + ' - ' + Number(e.total_amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 });
+                        itemSelect.appendChild(opt);
+                    });
+                }
+            } catch (err) { console.error(err); }
+            if (!itemSelect._wired) {
+                itemSelect._wired = true;
+                itemSelect.addEventListener('change', () => {
+                    const opt = itemSelect.options[itemSelect.selectedIndex];
+                    if (!opt || !opt.value) return;
+                    const parts = opt.textContent.split(' - ');
+                    const tbody = document.getElementById('reconcile-selected-body');
+                    if (!tbody) return;
+                    let emptyRow = Array.from(tbody.querySelectorAll('tr')).find(r => r.cells[0].textContent.trim() === '' || r.cells[0].textContent.trim() === '\u00A0');
+                    if (!emptyRow) {
+                        if (tbody.querySelectorAll('tr').length >= 15) return;
+                        emptyRow = document.createElement('tr');
+                        for (let i = 0; i < 5; i++) {
+                            const td = document.createElement('td');
+                            td.style.border = '1px solid #ddd';
+                            td.style.padding = '4px';
+                            td.innerHTML = '&nbsp;';
+                            emptyRow.appendChild(td);
+                        }
+                        tbody.appendChild(emptyRow);
+                    }
+                    emptyRow.cells[0].textContent = parts[0] || '';
+                    emptyRow.cells[1].textContent = parts[1] || '';
+                    emptyRow.cells[2].textContent = parts[2] || '';
+                    emptyRow.cells[3].textContent = parts[3] || '';
+                    const xCell = emptyRow.cells[4];
+                    xCell.innerHTML = '<button type="button" style="border:none;background:transparent;color:red;cursor:pointer;font-weight:bold;">X</button>';
+                    const xBtn = xCell.querySelector('button');
+                    xBtn.addEventListener('click', () => {
+                        const optNew = document.createElement('option');
+                        optNew.value = opt.value;
+                        optNew.textContent = opt.textContent;
+                        itemSelect.appendChild(optNew);
+                        Array.from(emptyRow.cells).forEach(c => c.textContent = '\u00A0');
+                        xCell.innerHTML = '';
+                    });
+                    opt.remove();
+                    itemSelect.selectedIndex = 0;
+                });
+            }
+        });
+    }
+
+const creditCat = document.getElementById('reconcile-credit-cat');
+    const creditItemWrap = document.getElementById('reconcile-credit-item-wrap');
+    if (creditCat && creditItemWrap) {
+        creditCat.addEventListener('change', () => {
+            creditItemWrap.style.display = creditCat.value ? '' : 'none';
+        });
+    }
+
+    const saveReconcileBtn = document.getElementById('save-reconcile-btn');
+if (saveReconcileBtn) saveReconcileBtn.addEventListener('click', () => { if (reconcileModal) reconcileModal.style.display = 'none'; resetReconcileModal(); });
 
     const saveBtn = document.getElementById('save-passbook-btn');
     if (saveBtn) {

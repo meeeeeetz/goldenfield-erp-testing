@@ -357,9 +357,9 @@ class OrderFeedController {
 
                 const expenseListId = 'ExLiID-' + nextExpenseNum++;
                 await client.query(
-                    `INSERT INTO expenses (expense_list_id, tracking_id, date, accounting_code, expense_type, description, remarks, total_amount, account_source, cleared_date, status) 
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-                    [expenseListId, orderId, date, '5110', 'Direct Raw Materials & Feed', description, remarks, totalPrice, null, null, 'Pending']
+                    `INSERT INTO expenses (expense_list_id, tracking_id, date, accounting_code, expense_type, description, remarks, total_amount, account_source, cleared_date, status, reconcile_status) 
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+                    [expenseListId, orderId, date, '5110', 'Direct Raw Materials & Feed', description, remarks, totalPrice, null, null, 'Pending', 'Unreconciled']
                 );
 
                 if (feedTypeId && quantity) {
