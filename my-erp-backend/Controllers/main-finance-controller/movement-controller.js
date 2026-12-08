@@ -4,19 +4,33 @@ class MovementController {
     }
 
     async getAllMovements() {
-        const query = 'SELECT * FROM movements ORDER BY date DESC, created_at DESC';
+        const query = `
+            SELECT m.*, 
+                   u.first_name, 
+                   u.last_name
+            FROM movements m
+            LEFT JOIN users u ON m.created_by = u.email
+            ORDER BY m.date DESC, m.created_at DESC
+        `;
         const result = await this.db.query(query);
         return result.rows;
     }
 
     async getMovementById(movementId) {
-        const query = 'SELECT * FROM movements WHERE movement_id = $1';
+        const query = `
+            SELECT m.*, 
+                   u.first_name, 
+                   u.last_name
+            FROM movements m
+            LEFT JOIN users u ON m.created_by = u.email
+            WHERE m.movement_id = $1
+        `;
         const result = await this.db.query(query, [movementId]);
         return result.rows[0];
     }
 
     async getNextMovementId() {
-        const query = "SELECT movement_id FROM movements WHERE movement_id LIKE 'MovID-%' ORDER BY movement_id DESC LIMIT 1";
+        const query = "SELECT movement_id FROM movements WHERE movement_id LIKE 'MovID-%' ORDER BY CAST(SUBSTRING(movement_id FROM 7) AS INTEGER) DESC LIMIT 1";
         const result = await this.db.query(query);
         if (result.rows.length > 0) {
             const lastId = result.rows[0].movement_id;
@@ -37,7 +51,7 @@ class MovementController {
             VALUES ($1, $2, $3, $4, $5, $6, $7, 'Unreconciled', 'Unreconciled', $8)
             RETURNING *
         `;
-        const result = await this.db.query(query, [
+        const values = [
             movement_id,
             date || null,
             source || null,
@@ -46,8 +60,20 @@ class MovementController {
             remarks || null,
             check_details || null,
             created_by || null
-        ]);
-        return result.rows[0];
+        ];
+        try {
+            const result = await this.db.query(query, values);
+            return result.rows[0];
+        } catch (err) {
+            // Handle duplicate key - regenerate ID and retry once
+            if (err.code === '23505' && movement_id) {
+                const newId = await this.getNextMovementId();
+                values[0] = newId;
+                const result = await this.db.query(query, values);
+                return result.rows[0];
+            }
+            throw err;
+        }
     }
 
     async updateMovement(movementId, movementData) {

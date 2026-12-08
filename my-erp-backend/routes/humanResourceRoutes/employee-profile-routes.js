@@ -190,7 +190,7 @@ router.get('/:id/photo', async (req, res) => {
 
 router.get('/13th-month-batch', async (req, res) => {
     try {
-        const { employee_ids, year } = req.query;
+        const { employee_ids, year, monthly } = req.query;
         if (!employee_ids || !year) {
             return res.status(400).json({ error: 'employee_ids and year query parameters are required' });
         }
@@ -198,7 +198,8 @@ router.get('/13th-month-batch', async (req, res) => {
         if (ids.length === 0) {
             return res.json({});
         }
-        const result = await controller.getBatch13thMonthData(ids, parseInt(year, 10));
+        const monthlyFlag = monthly === 'true';
+        const result = await controller.getBatch13thMonthData(ids, parseInt(year, 10), monthlyFlag);
         res.json(result);
     } catch (error) {
         res.status(500).json({ error: error.message });

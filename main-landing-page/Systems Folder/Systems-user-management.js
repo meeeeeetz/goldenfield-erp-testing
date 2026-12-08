@@ -310,6 +310,13 @@ ModuleComponents['systems-user-management'] = (container) => {
                             method: 'PUT',
                             body: JSON.stringify(body)
                         });
+                        
+                        // Update localStorage if editing current user
+                        if (editingUserId === currentUser?.id) {
+                            const updatedUser = { ...currentUser, first_name: firstName, last_name: lastName, email, role, status };
+                            localStorage.setItem('goldenfield_user', JSON.stringify(updatedUser));
+                            currentUser = updatedUser;
+                        }
                     } else {
                         await apiCall('/register', {
                             method: 'POST',

@@ -229,10 +229,22 @@ ModuleComponents['finance-movements'] = (container) => {
         }
     };
 
-    const getLoggedInUser = () => {
+    const getLoggedInUserEmail = () => {
         try {
             const user = JSON.parse(localStorage.getItem('goldenfield_user') || '{}');
-            return user.email || user.username || 'Unknown';
+            return user.email || 'Unknown';
+        } catch (e) {
+            return 'Unknown';
+        }
+    };
+
+    const getLoggedInUserFullName = () => {
+        try {
+            const user = JSON.parse(localStorage.getItem('goldenfield_user') || '{}');
+            const firstName = user.first_name || '';
+            const lastName = user.last_name || '';
+            const fullName = `${firstName} ${lastName}`.trim();
+            return fullName || user.email || user.username || 'Unknown';
         } catch (e) {
             return 'Unknown';
         }
@@ -259,7 +271,7 @@ ModuleComponents['finance-movements'] = (container) => {
                 <td>${m.check_details || '-'}</td>
                 <td><span class="reconcile-badge ${(m.source_reconcile || 'Unreconciled').toLowerCase() === 'reconciled' ? 'reconciled' : 'unreconciled'}">${m.source_reconcile || 'Unreconciled'}</span></td>
                 <td><span class="reconcile-badge ${(m.recipient_reconcile || 'Unreconciled').toLowerCase() === 'reconciled' ? 'reconciled' : 'unreconciled'}">${m.recipient_reconcile || 'Unreconciled'}</span></td>
-                <td>${m.created_by || '-'}</td>
+                <td>${(m.first_name || '') + ' ' + (m.last_name || '') || m.created_by || '-'}</td>
             </tr>
         `).join('');
     };
@@ -363,8 +375,10 @@ ModuleComponents['finance-movements'] = (container) => {
     }
     if (closeBtn && modal) closeBtn.addEventListener('click', closeModal);
     if (cancelBtn && modal) cancelBtn.addEventListener('click', closeModal);
-    if (saveBtn && modal) {
+        if (saveBtn && modal) {
         saveBtn.addEventListener('click', async () => {
+            // Re-fetch next movement ID right before saving to avoid conflicts
+            await loadNextMovementId();
             const movementId = document.getElementById('movement-id').value;
             const date = document.getElementById('movement-date').value;
             const source = document.getElementById('movement-source').value;
@@ -390,7 +404,7 @@ ModuleComponents['finance-movements'] = (container) => {
                         amount: parseFloat(amount),
                         remarks,
                         check_details: checkDetails,
-                        created_by: getLoggedInUser()
+                        created_by: getLoggedInUserEmail()
                     })
                 });
                 if (res.ok) {

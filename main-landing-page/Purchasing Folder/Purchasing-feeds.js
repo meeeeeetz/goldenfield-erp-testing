@@ -1661,7 +1661,7 @@ ModuleComponents['purchasing-feeds'] = (container) => {
             const qty = parseFloat(document.getElementById('order-quantity').value) || 0;
             const price = parseFloat(document.getElementById('order-feed-price').value) || 0;
             const total = qty * price;
-            document.getElementById('order-total-price').value = total > 0 ? 'P ' + total.toFixed(2) : '';
+            document.getElementById('order-total-price').value = 'P ' + total.toFixed(2);
         }
 
         let orderReceiptFileBlob = null;
@@ -2703,7 +2703,7 @@ ModuleComponents['purchasing-feeds'] = (container) => {
         }
 
         function formatPrice(value) {
-            const num = parseFloat(value.replace(/[^0-9.]/g, ''));
+            const num = parseFloat(value.replace(/[^0-9.-]/g, ''));
             if (isNaN(num)) return '';
             return num.toFixed(2);
         }

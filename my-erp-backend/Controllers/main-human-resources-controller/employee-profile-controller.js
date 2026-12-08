@@ -265,7 +265,7 @@ class EmployeeProfileController {
         };
     }
 
-    async getBatch13thMonthData(employeeIds, year) {
+    async getBatch13thMonthData(employeeIds, year, monthly = false) {
         const yearInt = parseInt(year, 10);
         if (!yearInt || yearInt < 2000 || yearInt > 2100) {
             throw new Error('Invalid year');
@@ -322,6 +322,45 @@ class EmployeeProfileController {
             'January', 'February', 'March', 'April', 'May', 'June',
             'July', 'August', 'September', 'October', 'November', 'December'
         ];
+
+        if (monthly) {
+            const result = {};
+            for (const empId of employeeIds) {
+                const attendanceRows = attendanceByEmployee.get(empId) || [];
+                const attendanceByMonth = new Map();
+                attendanceRows.forEach(row => {
+                    attendanceByMonth.set(row.month, row.daysWorked);
+                });
+
+                const compensations = compensationByEmployee.get(empId) || [];
+                const monthlyData = {};
+                months.forEach((name, index) => {
+                    const monthNum = index + 1;
+                    const lastDayOfMonth = new Date(yearInt, monthNum, 0);
+
+                    let activeComp = null;
+                    for (const comp of compensations) {
+                        const compDate = new Date(comp.created_at);
+                        if (compDate <= lastDayOfMonth) {
+                            activeComp = comp;
+                        }
+                    }
+
+                    const daysWorked = parseFloat((attendanceByMonth.get(monthNum) || 0).toFixed(2));
+                    const salaryAmount = activeComp ? Number(activeComp.salary_amount) || 0 : 0;
+                    const salaryPayMode = activeComp ? (activeComp.salary_pay_mode || 'Monthly') : 'Monthly';
+                    const dailyRate = salaryPayMode === 'Daily' ? salaryAmount : salaryAmount / 22;
+                    const thirteenthMonth = daysWorked * dailyRate / 12;
+                    monthlyData[monthNum] = {
+                        daysWorked,
+                        salary: salaryAmount,
+                        thirteenthMonth: parseFloat(thirteenthMonth.toFixed(2))
+                    };
+                });
+                result[empId] = monthlyData;
+            }
+            return result;
+        }
 
         const result = {};
         for (const empId of employeeIds) {

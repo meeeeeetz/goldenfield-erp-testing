@@ -1,8 +1,666 @@
 if (typeof ModuleComponents === 'undefined') { window.ModuleComponents = {}; }
 
-const style = document.createElement('style');
-style.textContent = `@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`;
-document.head.appendChild(style);
+if (!document.getElementById('hr-13th-month-spin-style')) {
+    const style = document.createElement('style');
+    style.id = 'hr-13th-month-spin-style';
+    style.textContent = `@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`;
+    document.head.appendChild(style);
+}
+
+if (!document.getElementById('hr-13th-month-print-style')) {
+    const printStyle = document.createElement('style');
+    printStyle.id = 'hr-13th-month-print-style';
+    printStyle.textContent = `
+        /* Screen view styles for print preview modal */
+        @media screen {
+            .print-table { font-size: 8px; }
+            .print-table th, .print-table td { padding: 3px 4px; }
+            .print-header h2 { font-size: 14px; }
+            .print-header p { font-size: 9px; }
+        }
+    `;
+    document.head.appendChild(printStyle);
+}
+
+if (!window.HR13thMonthState) {
+    window.HR13thMonthState = {
+        generate13thModal: null,
+        generate13thTableBody: null,
+        generate13thLoading: null,
+        generate13thGrandTotal: null,
+        printGenerate13thBtn: null,
+        closeGenerate13thModal: null,
+        generate13thRows: [],
+        isModalInitialized: false,
+        printPreviewModal: null,
+        printPreviewContent: null,
+        closePrintPreviewBtn: null,
+        printPreviewPrintBtn: null,
+        isPrintPreviewInitialized: false,
+        printPreviewMonthlyData: {},
+        printPreviewActiveTab: 'summary',
+        printTabSummaryBtn: null,
+        printTabAcknowledgementBtn: null
+    };
+}
+
+const S = window.HR13thMonthState;
+
+const fmtMoney = (val) => {
+    const n = Number(val) || 0;
+    return 'P ' + n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
+
+const parseMoney = (str) => {
+    if (!str) return 0;
+    const cleaned = str.replace(/[P,\s]/g, '');
+    const num = parseFloat(cleaned);
+    return isNaN(num) ? 0 : num;
+};
+
+const formatInputMoney = (str) => {
+    if (!str) return '';
+    let cleaned = str.replace(/[^0-9.]/g, '');
+    const parts = cleaned.split('.');
+    if (parts.length > 2) {
+        cleaned = parts[0] + '.' + parts.slice(1).join('');
+    }
+    if (parts[0]) {
+        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    }
+    return parts.join('.');
+};
+
+const updateGrandTotal = () => {
+    if (!S.generate13thGrandTotal) return;
+    const total = S.generate13thRows.reduce((sum, row) => {
+        const thisYearTotal = (Number(row.amount) || 0) + (Number(row.thisYearBonus) || 0);
+        return sum + thisYearTotal;
+    }, 0);
+    S.generate13thGrandTotal.value = fmtMoney(total);
+};
+
+const renderGenerate13thTable = () => {
+    if (!S.generate13thTableBody) return;
+    if (S.generate13thRows.length === 0) {
+        S.generate13thTableBody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 20px; color: #999;">No active employees found</td></tr>';
+        if (S.generate13thGrandTotal) S.generate13thGrandTotal.value = '0.00';
+        return;
+    }
+    S.generate13thTableBody.innerHTML = S.generate13thRows.map((row, idx) => `
+        <tr>
+            <td style="text-align: center !important;"><button class="delete-13th-row-btn" data-idx="${idx}" style="background: none; border: none; cursor: pointer; font-size: 18px; color: #dc3545; padding: 4px;" title="Remove employee">&times;</button></td>
+            <td style="text-align: center !important;">${row.employeeName}</td>
+            <td style="text-align: center !important; border-left: 2px solid #e2e8f0;">${fmtMoney(row.lastYear || 0)}</td>
+            <td style="text-align: center !important;">${fmtMoney(row.lastYearBonus || 0)}</td>
+            <td style="text-align: center !important; border-right: 2px solid #e2e8f0;">${fmtMoney((Number(row.lastYear || 0) + Number(row.lastYearBonus || 0)))}</td>
+            <td style="text-align: center !important; border-left: 2px solid #e2e8f0;">${fmtMoney(row.amount || 0)}</td>
+            <td style="text-align: center !important;"><input type="text" class="generate-13th-this-year-bonus" data-idx="${idx}" placeholder="0.00" value="" style="width: 100px; padding: 4px; border: 1px solid #D6D6D6; border-radius: 4px; text-align: center !important; -moz-appearance: textfield;" onkeydown="if(event.key==='ArrowUp'||event.key==='ArrowDown')event.preventDefault()"></td>
+            <td style="text-align: center !important; border-right: 2px solid #e2e8f0;" class="generate-13th-this-year-total">${fmtMoney((Number(row.amount || 0) + Number(row.thisYearBonus || 0)))}</td>
+        </tr>
+    `).join('');
+
+    S.generate13thTableBody.querySelectorAll('.generate-13th-this-year-bonus').forEach(input => {
+        input.addEventListener('input', (e) => {
+            const idx = parseInt(e.target.getAttribute('data-idx'), 10);
+            const formatted = formatInputMoney(e.target.value);
+            e.target.value = formatted;
+            const bonus = parseMoney(formatted);
+            S.generate13thRows[idx].thisYearBonus = bonus;
+            const totalCell = e.target.closest('tr').querySelector('.generate-13th-this-year-total');
+            if (totalCell) {
+                totalCell.textContent = fmtMoney((Number(S.generate13thRows[idx].amount) || 0) + bonus);
+            }
+            updateGrandTotal();
+        });
+        input.addEventListener('blur', (e) => {
+            if (e.target.value && !e.target.value.includes('.')) {
+                e.target.value = formatInputMoney(e.target.value + '.00');
+            }
+        });
+    });
+
+    S.generate13thTableBody.querySelectorAll('.delete-13th-row-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            const idx = parseInt(e.target.getAttribute('data-idx'), 10);
+            if (!isNaN(idx) && idx >= 0 && idx < S.generate13thRows.length) {
+                S.generate13thRows.splice(idx, 1);
+                renderGenerate13thTable();
+                updateGrandTotal();
+            }
+        });
+    });
+
+    updateGrandTotal();
+};
+
+const openGenerate13thModal = async () => {
+    S.generate13thRows = [];
+    renderGenerate13thTable();
+    if (S.generate13thModal) S.generate13thModal.style.display = 'flex';
+    if (S.generate13thLoading) S.generate13thLoading.style.display = 'flex';
+
+    try {
+        const res = await fetch('/api/employee-profiles/all?status=active');
+        if (!res.ok) throw new Error('Failed to load active employees');
+        const profiles = await res.json();
+        if (!Array.isArray(profiles)) return;
+
+        S.generate13thRows = profiles.map(profile => {
+            const empName = [profile.last_name, profile.first_name, profile.middle_name].filter(Boolean).join(', ');
+            const salaryAmount = Number(profile.salary_amount) || 0;
+            const salaryPayMode = profile.salary_pay_mode || 'Monthly';
+            const dailyRate = salaryPayMode === 'Daily' ? salaryAmount : salaryAmount / 22;
+            return {
+                employeeId: profile.employee_id,
+                employeeName: empName || profile.employee_id,
+                daysWorked: 0,
+                rate: parseFloat(dailyRate.toFixed(2)),
+                amount: 0,
+                bonus: 0,
+                lastYear: 0,
+                lastYearBonus: 0,
+                thisYearBonus: 0
+            };
+        });
+
+        const currentYear = new Date().getFullYear();
+        const lastYear = currentYear - 1;
+        const employeeIds = S.generate13thRows.map(r => r.employeeId).filter(Boolean);
+        if (employeeIds.length > 0) {
+            const [lastYearRes, thisYearRes] = await Promise.all([
+                fetch(`/api/employee-profiles/13th-month-batch?employee_ids=${encodeURIComponent(employeeIds.join(','))}&year=${encodeURIComponent(lastYear)}`),
+                fetch(`/api/employee-profiles/13th-month-batch?employee_ids=${encodeURIComponent(employeeIds.join(','))}&year=${encodeURIComponent(currentYear)}`)
+            ]);
+            if (lastYearRes.ok) {
+                const lastYearData = await lastYearRes.json();
+                S.generate13thRows.forEach(row => {
+                    if (lastYearData[row.employeeId] !== undefined) {
+                        row.lastYear = Number(lastYearData[row.employeeId]) || 0;
+                    }
+                });
+            }
+            if (thisYearRes.ok) {
+                const thisYearData = await thisYearRes.json();
+                S.generate13thRows.forEach(row => {
+                    if (thisYearData[row.employeeId] !== undefined) {
+                        row.amount = Number(thisYearData[row.employeeId]) || 0;
+                    }
+                });
+            }
+        }
+
+        renderGenerate13thTable();
+    } catch (err) {
+        console.error('Failed to load active employees:', err);
+    } finally {
+        if (S.generate13thLoading) S.generate13thLoading.style.display = 'none';
+    }
+};
+
+const initializeModal = () => {
+    if (S.isModalInitialized) return;
+    if (S.generate13thModal) return;
+
+    S.generate13thModal = document.createElement('div');
+    S.generate13thModal.id = 'generate-13th-modal';
+    S.generate13thModal.className = 'modal';
+    S.generate13thModal.style.cssText = 'display:none; align-items: flex-start; padding-top: 20px; overflow-y: auto;';
+    S.generate13thModal.innerHTML = `
+        <div class="modal-content" style="max-width: 900px; width: 95%; max-height: 85vh; overflow-y: auto;">
+            <div class="modal-header-row">
+                <h3 style="margin: 0; font-size: 18px; font-weight: 600; color: #1a1f2e;">Generate 13th month</h3>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <label style="font-size: 13px; font-weight: 600; color: #334155;">Grand Total:</label>
+                    <input type="text" id="generate-13th-grand-total" value="0.00" readonly style="width: 140px; padding: 6px 10px; border: 1px solid #D6D6D6; border-radius: 6px; background: #f8fafc; color: #1a1f2e; font-weight: 600; text-align: right;">
+                </div>
+                <button class="modal-close-btn" id="close-generate-13th-modal">&times;</button>
+            </div>
+            <div class="modal-body" style="padding: 16px; position: relative;">
+                <div id="generate-13th-loading" style="display: none; position: absolute; inset: 0; background: rgba(255,255,255,0.85); z-index: 10; flex-direction: column; align-items: center; justify-content: center; gap: 12px;">
+                    <div style="width: 40px; height: 40px; border: 4px solid #e2e8f0; border-top-color: #2563eb; border-radius: 50%; animation: spin 1s linear infinite;"></div>
+                    <div style="font-size: 13px; color: #334155; font-weight: 600;">Loading employees...</div>
+                </div>
+                <div style="overflow-x: auto;">
+                    <table class="data-table product-table">
+                        <thead>
+                            <tr>
+                                <th style="text-align: center !important; width: 60px;">Delete</th>
+                                <th style="text-align: center !important;">Employee</th>
+                                <th style="text-align: center !important; border-left: 2px solid #e2e8f0;">Last Year 13th Month</th>
+                                <th style="text-align: center !important;">Last year Bonus</th>
+                                <th style="text-align: center !important; border-right: 2px solid #e2e8f0;">Last year Total</th>
+                                <th style="text-align: center !important; border-left: 2px solid #e2e8f0;">This Year 13th month</th>
+                                <th style="text-align: center !important;">This Year Bonus</th>
+                                <th style="text-align: center !important; border-right: 2px solid #e2e8f0;">This Year Total</th>
+                            </tr>
+                        </thead>
+                        <tbody id="generate-13th-table-body">
+                            <tr><td colspan="8" style="text-align: center; padding: 20px; color: #999;">Loading employees...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer" style="padding: 12px 16px; text-align: right; border-top: 1px solid #e2e8f0;">
+                <button id="print-generate-13th-btn" class="btn-primary" type="button">Print</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(S.generate13thModal);
+
+    S.closeGenerate13thModal = document.getElementById('close-generate-13th-modal');
+    S.generate13thTableBody = document.getElementById('generate-13th-table-body');
+    S.generate13thLoading = document.getElementById('generate-13th-loading');
+    S.generate13thGrandTotal = document.getElementById('generate-13th-grand-total');
+    S.printGenerate13thBtn = document.getElementById('print-generate-13th-btn');
+
+    if (S.closeGenerate13thModal && S.generate13thModal) {
+        S.closeGenerate13thModal.addEventListener('click', () => {
+            S.generate13thModal.style.display = 'none';
+        });
+    }
+
+    if (S.generate13thModal) {
+        S.generate13thModal.addEventListener('click', (e) => {
+            if (e.target === S.generate13thModal) S.generate13thModal.style.display = 'none';
+        });
+    }
+
+    if (S.printGenerate13thBtn) {
+        S.printGenerate13thBtn.addEventListener('click', () => {
+            openPrintPreviewModal();
+        });
+    }
+
+    S.isModalInitialized = true;
+};
+
+const initializePrintPreviewModal = () => {
+    if (S.isPrintPreviewInitialized) return;
+    if (S.printPreviewModal) return;
+
+    const existingModal = document.getElementById('13th-month-print-preview-modal');
+    if (existingModal) existingModal.remove();
+
+    S.printPreviewModal = document.createElement('div');
+    S.printPreviewModal.id = '13th-month-print-preview-modal';
+    S.printPreviewModal.className = 'modal';
+    S.printPreviewModal.style.cssText = 'display:none;';
+    S.printPreviewModal.innerHTML = `
+        <div class="modal-content" style="max-width: 1300px; width: 98%; max-height: 95vh; overflow-y: auto;">
+            <div class="modal-header-row">
+                <h3>13th Month Pay - Print Preview (Landscape)</h3>
+                <button class="modal-close-btn" id="close-13th-month-print-preview">&times;</button>
+            </div>
+            <div style="padding: 16px;">
+                <div id="print-preview-tabs" class="modal-tabs" style="display: flex; gap: 6px; border-bottom: 1px solid #d6cfbf; padding-bottom: 0; margin-bottom: 12px;">
+                    <button id="print-tab-summary" class="modal-tab active" type="button">13th Month Summary</button>
+                    <button id="print-tab-acknowledgement" class="modal-tab" type="button">Acknowledgement Receipt</button>
+                </div>
+                <div id="print-preview-content" style="background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 10px; margin-bottom: 16px; overflow-x: auto;"></div>
+                <div id="print-tab-action-row" style="display: flex; gap: 12px; justify-content: flex-end; margin-bottom: 12px;">
+                    <button id="print-preview-print-btn" class="btn-primary" type="button" style="padding: 10px 20px; font-size: 14px; cursor: pointer;">Print 13th Month Summary</button>
+                </div>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(S.printPreviewModal);
+
+    S.closePrintPreviewBtn = document.getElementById('close-13th-month-print-preview');
+    S.printPreviewContent = document.getElementById('print-preview-content');
+    S.printPreviewPrintBtn = document.getElementById('print-preview-print-btn');
+    S.printTabSummaryBtn = document.getElementById('print-tab-summary');
+    S.printTabAcknowledgementBtn = document.getElementById('print-tab-acknowledgement');
+
+    if (S.closePrintPreviewBtn) {
+        S.closePrintPreviewBtn.addEventListener('click', () => {
+            S.printPreviewModal.style.display = 'none';
+        });
+    }
+
+    if (S.printPreviewModal) {
+        S.printPreviewModal.addEventListener('click', (e) => {
+            if (e.target === S.printPreviewModal) S.printPreviewModal.style.display = 'none';
+        });
+    }
+
+    const setPrintTab = (tab) => {
+        S.printPreviewActiveTab = tab;
+        if (S.printTabSummaryBtn && S.printTabAcknowledgementBtn) {
+            S.printTabSummaryBtn.classList.toggle('active', tab === 'summary');
+            S.printTabAcknowledgementBtn.classList.toggle('active', tab === 'acknowledgement');
+        }
+        if (S.printPreviewPrintBtn) {
+            S.printPreviewPrintBtn.textContent = tab === 'acknowledgement' ? 'Print Acknowledgement Receipt' : 'Print 13th Month Summary';
+        }
+        renderPrintPreviewContent();
+    };
+
+    if (S.printTabSummaryBtn) {
+        S.printTabSummaryBtn.addEventListener('click', () => setPrintTab('summary'));
+    }
+    if (S.printTabAcknowledgementBtn) {
+        S.printTabAcknowledgementBtn.addEventListener('click', () => setPrintTab('acknowledgement'));
+    }
+
+    if (S.printPreviewPrintBtn) {
+        S.printPreviewPrintBtn.addEventListener('click', () => {
+            openPrintWindow();
+        });
+    }
+
+    S.printPreviewActiveTab = 'summary';
+    S.isPrintPreviewInitialized = true;
+};
+
+const renderPrintPreviewContent = () => {
+    if (S.printPreviewActiveTab === 'summary') {
+        S.printPreviewContent.innerHTML = buildPrintTableHTML();
+    } else {
+        S.printPreviewContent.innerHTML = buildAcknowledgementHTML();
+    }
+};
+
+const buildAcknowledgementHTML = () => {
+    const currentYear = new Date().getFullYear();
+    const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+    
+    let html = '';
+    
+    S.generate13thRows.forEach(row => {
+        const bonus = Number(row.thisYearBonus) || 0;
+        const total13th = Number(row.amount) || 0;
+        const grandTotal = total13th + bonus;
+        
+        const nameParts = row.employeeName.split(', ');
+        const lastName = nameParts[0] || '';
+        const firstName = nameParts.slice(1).join(' ') || '';
+        
+        html += `
+            <div class="acknowledgement-page" style="border: 1px solid #000; padding: 15mm; margin-bottom: 10mm; page-break-after: always; background: white;">
+                <div style="text-align: center; margin-bottom: 8px;">
+                    <div style="font-size: 16px; font-weight: bold;">13th Month Pay - Acknowledgement Receipt</div>
+                    <div style="font-size: 10px; color: #666; margin-top: 4px;">${today}</div>
+                </div>
+                
+                <table style="width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 8px;">
+                    <tbody>
+                        <tr>
+                            <td style="border: 1px solid #000; padding: 6px 8px; font-weight: bold; width: 30%;">Employee ID</td>
+                            <td style="border: 1px solid #000; padding: 6px 8px; text-align: center;">${row.employeeId}</td>
+                        </tr>
+                        <tr>
+                            <td style="border: 1px solid #000; padding: 6px 8px; font-weight: bold;">Last Name</td>
+                            <td style="border: 1px solid #000; padding: 6px 8px; text-align: center;">${lastName}</td>
+                        </tr>
+                        <tr>
+                            <td style="border: 1px solid #000; padding: 6px 8px; font-weight: bold;">First Name</td>
+                            <td style="border: 1px solid #000; padding: 6px 8px; text-align: center;">${firstName}</td>
+                        </tr>
+                        <tr>
+                            <td style="border: 1px solid #000; padding: 6px 8px; font-weight: bold;">Date</td>
+                            <td style="border: 1px solid #000; padding: 6px 8px; text-align: center;">${today}</td>
+                        </tr>
+                        <tr>
+                            <td style="border: 1px solid #000; padding: 6px 8px; font-weight: bold;">Total 13th Month</td>
+                            <td style="border: 1px solid #000; padding: 6px 8px; text-align: right;">${fmtMoney(total13th)}</td>
+                        </tr>
+                        <tr>
+                            <td style="border: 1px solid #000; padding: 6px 8px; font-weight: bold;">Total Bonus</td>
+                            <td style="border: 1px solid #000; padding: 6px 8px; text-align: right;">${fmtMoney(bonus)}</td>
+                        </tr>
+                        <tr>
+                            <td style="border: 1px solid #000; padding: 6px 8px; font-weight: bold; background: #f0f0f0;">Grand Total</td>
+                            <td style="border: 1px solid #000; padding: 6px 8px; text-align: right; font-weight: bold; background: #f0f0f0;">${fmtMoney(grandTotal)}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                
+                <div style="margin-top: 30px;">
+                    <div style="display: flex; justify-content: space-between; margin-top: 40px;">
+                        <div style="width: 45%; text-align: center;">
+                            <div style="border-top: 1px solid #000; padding-top: 4px; font-size: 11px;">Employee Signature</div>
+                            <div style="height: 40px;"></div>
+                            <div style="border-top: 1px solid #000; padding-top: 4px; font-size: 11px;">Date</div>
+                        </div>
+                        <div style="width: 45%; text-align: center;">
+                            <div style="border-top: 1px solid #000; padding-top: 4px; font-size: 11px;">Authorized Signature</div>
+                            <div style="height: 40px;"></div>
+                            <div style="border-top: 1px solid #000; padding-top: 4px; font-size: 11px;">Date</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    });
+    
+    return html;
+};
+
+const buildPrintTableHTML = () => {
+    const currentYear = new Date().getFullYear();
+    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    
+    let html = `
+        <div class="print-header">
+            <h2>13th Month Pay Summary - ${currentYear}</h2>
+            <p>Generated on ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+        </div>
+        <table class="print-table">
+            <thead>
+                <tr>
+                    <th class="col-emp-id" rowspan="2">Employee ID</th>
+                    <th class="col-lname" rowspan="2">Last Name</th>
+                    <th class="col-fname" rowspan="2">First Name</th>
+    `;
+    
+    months.forEach(month => {
+        html += `<th colspan="2">${month}</th>`;
+    });
+    
+    html += `
+                    <th class="col-total-days" rowspan="2">Total Days</th>
+                    <th class="col-total-amt" rowspan="2">Total Amount</th>
+                    <th class="col-bonus" rowspan="2">Bonus</th>
+                    <th class="col-grand" rowspan="2">Grand Total</th>
+                </tr>
+                <tr>
+    `;
+    
+    months.forEach(() => {
+        html += `<th class="col-month-days">Days</th><th class="col-month-amt">Amount</th>`;
+    });
+    
+    html += `
+                </tr>
+            </thead>
+            <tbody>
+    `;
+
+    let grandTotalDays = 0;
+    let grandTotalAmount = 0;
+    let grandTotalBonus = 0;
+    let grandTotalGrand = 0;
+
+    S.generate13thRows.forEach(row => {
+        const empMonthly = S.printPreviewMonthlyData[row.employeeId] || {};
+        const bonus = Number(row.thisYearBonus) || 0;
+        
+        let totalDays = 0;
+        let totalAmount = 0;
+        
+        let monthCells = '';
+        months.forEach((month, idx) => {
+            const monthNum = idx + 1;
+            const monthData = empMonthly[monthNum] || { daysWorked: 0, thirteenthMonth: 0 };
+            const days = Number(monthData.daysWorked) || 0;
+            const amount = Number(monthData.thirteenthMonth) || 0;
+            totalDays += days;
+            totalAmount += amount;
+            monthCells += `<td>${days.toFixed(2)}</td><td>${fmtMoney(amount).replace('P ', '')}</td>`;
+        });
+        
+        const grandTotal = totalAmount + bonus;
+        
+        grandTotalDays += totalDays;
+        grandTotalAmount += totalAmount;
+        grandTotalBonus += bonus;
+        grandTotalGrand += grandTotal;
+
+        const nameParts = row.employeeName.split(', ');
+        const lastName = nameParts[0] || '';
+        const firstName = nameParts.slice(1).join(' ') || '';
+
+        html += `
+            <tr>
+                <td class="col-emp-id">${row.employeeId}</td>
+                <td class="col-lname">${lastName}</td>
+                <td class="col-fname">${firstName}</td>
+                ${monthCells}
+                <td class="col-total-days"><strong>${totalDays.toFixed(2)}</strong></td>
+                <td class="col-total-amt"><strong>${fmtMoney(totalAmount).replace('P ', '')}</strong></td>
+                <td class="col-bonus">${fmtMoney(bonus).replace('P ', '')}</td>
+                <td class="col-grand"><strong>${fmtMoney(grandTotal).replace('P ', '')}</strong></td>
+            </tr>
+        `;
+    });
+
+    html += `
+            </tbody>
+            <tfoot>
+                <tr style="font-weight: bold; background: #f5f5f5;">
+                    <td class="col-emp-id" colspan="3">GRAND TOTAL</td>
+    `;
+    
+    months.forEach(() => {
+        html += `<td class="col-month-days"></td><td class="col-month-amt"></td>`;
+    });
+    
+    html += `
+                    <td class="col-total-days">${grandTotalDays.toFixed(2)}</td>
+                    <td class="col-total-amt">${fmtMoney(grandTotalAmount).replace('P ', '')}</td>
+                    <td class="col-bonus">${fmtMoney(grandTotalBonus).replace('P ', '')}</td>
+                    <td class="col-grand">${fmtMoney(grandTotalGrand).replace('P ', '')}</td>
+                </tr>
+            </tfoot>
+        </table>
+    `;
+
+    return html;
+};
+
+const openPrintWindow = () => {
+    const isAcknowledgement = S.printPreviewActiveTab === 'acknowledgement';
+    const printHTML = isAcknowledgement ? buildAcknowledgementHTML() : buildPrintTableHTML();
+    const pageSize = isAcknowledgement ? 'portrait' : 'A4 landscape';
+    const title = isAcknowledgement ? '13th Month Acknowledgement Receipt' : '13th Month Pay Summary';
+    
+    const css = isAcknowledgement ? `
+        @page { size: portrait; margin: 15mm; }
+        body { font-family: Arial, sans-serif; margin: 0; padding: 0; background: white; color: #000; }
+        .acknowledgement-page { page-break-after: always; }
+    ` : `
+        @page { size: A4 landscape; margin: 6mm; }
+        @media print {
+            thead { display: table-header-group; }
+            tfoot { display: table-footer-group; }
+        }
+        body { font-family: Arial, sans-serif; margin: 0; padding: 10px; background: white; }
+        .print-header { text-align: center; margin-bottom: 6px; page-break-after: avoid; }
+        .print-header h2 { margin: 0; font-size: 12px; font-weight: bold; }
+        .print-header p { margin: 1px 0; font-size: 8px; color: #666; }
+        .print-table { width: 100%; border-collapse: collapse; font-size: 9px; table-layout: fixed; }
+        .print-table th, .print-table td { 
+            border: 1px solid #000; 
+            padding: 4px 2px; 
+            text-align: center; 
+            white-space: normal; 
+            word-wrap: break-word; 
+            overflow-wrap: break-word;
+            line-height: 1.2;
+        }
+        .print-table th { background: #f0f0f0; font-weight: bold; }
+        .print-table .col-emp-id { width: 55px; }
+        .print-table .col-lname { width: 80px; }
+        .print-table .col-fname { width: 80px; }
+        .print-table .col-month-days { width: 32px; }
+        .print-table .col-month-amt { width: 50px; }
+        .print-table .col-total-days { width: 45px; }
+        .print-table .col-total-amt { width: 65px; }
+        .print-table .col-bonus { width: 65px; }
+        .print-table .col-grand { width: 65px; }
+    `;
+    
+    // Create a hidden iframe for printing in the same window
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed; top:-9999px; left:-9999px; width:0; height:0; border:none; visibility:hidden;';
+    document.body.appendChild(iframe);
+    
+    const doc = iframe.contentDocument || iframe.contentWindow.document;
+    doc.open();
+    doc.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>${title}</title>
+            <style>${css}</style>
+        </head>
+        <body>
+            ${printHTML}
+        </body>
+        </html>
+    `);
+    doc.close();
+    
+    iframe.onload = () => {
+        try {
+            iframe.contentWindow.focus();
+            iframe.contentWindow.print();
+            // Remove iframe after print dialog closes
+            setTimeout(() => {
+                if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+            }, 1000);
+        } catch (e) {
+            console.error('Print error:', e);
+            if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+        }
+    };
+};
+
+const openPrintPreviewModal = async () => {
+    initializePrintPreviewModal();
+    
+    if (!S.printPreviewModal || !S.printPreviewContent) return;
+    
+    S.printPreviewContent.innerHTML = '<div style="text-align: center; padding: 40px; color: #666;">Loading print preview...</div>';
+    S.printPreviewModal.style.display = 'flex';
+
+    try {
+        const currentYear = new Date().getFullYear();
+        const employeeIds = S.generate13thRows.map(r => r.employeeId).filter(Boolean);
+        
+        if (employeeIds.length === 0) {
+            S.printPreviewContent.innerHTML = '<div style="text-align: center; padding: 40px; color: #666;">No employees to print</div>';
+            return;
+        }
+
+        const monthlyRes = await fetch(`/api/employee-profiles/13th-month-batch?employee_ids=${encodeURIComponent(employeeIds.join(','))}&year=${encodeURIComponent(currentYear)}&monthly=true`);
+        let monthlyData = {};
+        if (monthlyRes.ok) {
+            monthlyData = await monthlyRes.json();
+        }
+        
+        // Store monthly data for print window
+        S.printPreviewMonthlyData = monthlyData;
+        
+        // Render content based on active tab
+        S.printPreviewActiveTab = 'summary';
+        renderPrintPreviewContent();
+    } catch (err) {
+        console.error('Failed to generate print preview:', err);
+        S.printPreviewContent.innerHTML = '<div style="text-align: center; padding: 40px; color: #dc3545;">Failed to load print preview</div>';
+    }
+};
 
 ModuleComponents['hr-13th-month'] = (container) => {
     container.innerHTML = `
@@ -108,192 +766,12 @@ ModuleComponents['hr-13th-month'] = (container) => {
         </div>
     `;
 
-    const generate13thModal = document.createElement('div');
-    generate13thModal.id = 'generate-13th-modal';
-    generate13thModal.className = 'modal';
-    generate13thModal.style.cssText = 'display:none; align-items: flex-start; padding-top: 20px; overflow-y: auto;';
-    generate13thModal.innerHTML = `
-        <div class="modal-content" style="max-width: 900px; width: 95%; max-height: 85vh; overflow-y: auto;">
-            <div class="modal-header-row">
-                <h3 style="margin: 0; font-size: 18px; font-weight: 600; color: #1a1f2e;">Generate 13th month</h3>
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <label style="font-size: 13px; font-weight: 600; color: #334155;">Grand Total:</label>
-                    <input type="text" id="generate-13th-grand-total" value="0.00" readonly style="width: 140px; padding: 6px 10px; border: 1px solid #D6D6D6; border-radius: 6px; background: #f8fafc; color: #1a1f2e; font-weight: 600; text-align: right;">
-                </div>
-                <button class="modal-close-btn" id="close-generate-13th-modal">&times;</button>
-            </div>
-            <div class="modal-body" style="padding: 16px; position: relative;">
-                <div id="generate-13th-loading" style="display: none; position: absolute; inset: 0; background: rgba(255,255,255,0.85); z-index: 10; flex-direction: column; align-items: center; justify-content: center; gap: 12px;">
-                    <div style="width: 40px; height: 40px; border: 4px solid #e2e8f0; border-top-color: #2563eb; border-radius: 50%; animation: spin 1s linear infinite;"></div>
-                    <div style="font-size: 13px; color: #334155; font-weight: 600;">Loading employees...</div>
-                </div>
-                <div style="overflow-x: auto;">
-                    <table class="data-table product-table">
-                        <thead>
-                            <tr>
-                                <th style="text-align: center !important; width: 60px;">Delete</th>
-                                <th style="text-align: center !important;">Employee</th>
-                                <th style="text-align: center !important; border-left: 2px solid #e2e8f0;">Last Year 13th Month</th>
-                                <th style="text-align: center !important;">Last year Bonus</th>
-                                <th style="text-align: center !important; border-right: 2px solid #e2e8f0;">Last year Total</th>
-                                <th style="text-align: center !important; border-left: 2px solid #e2e8f0;">This Year 13th month</th>
-                                <th style="text-align: center !important;">This Year Bonus</th>
-                                <th style="text-align: center !important; border-right: 2px solid #e2e8f0;">This Year Total</th>
-                            </tr>
-                        </thead>
-                        <tbody id="generate-13th-table-body">
-                            <tr><td colspan="8" style="text-align: center; padding: 20px; color: #999;">Loading employees...</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            <div class="modal-footer" style="padding: 12px 16px; text-align: right; border-top: 1px solid #e2e8f0;">
-                <button id="save-generate-13th-btn" class="btn-primary" type="button">Save</button>
-            </div>
-        </div>
-    `;
-    document.body.appendChild(generate13thModal);
-
-    const closeGenerate13thModal = document.getElementById('close-generate-13th-modal');
-    const generate13thTableBody = document.getElementById('generate-13th-table-body');
-    const generate13thLoading = document.getElementById('generate-13th-loading');
-    const generate13thGrandTotal = document.getElementById('generate-13th-grand-total');
-    const saveGenerate13thBtn = document.getElementById('save-generate-13th-btn');
-    let generate13thRows = [];
-
-    if (closeGenerate13thModal && generate13thModal) {
-        closeGenerate13thModal.addEventListener('click', () => {
-            generate13thModal.style.display = 'none';
-        });
-    }
-
-    if (generate13thModal) {
-        generate13thModal.addEventListener('click', (e) => {
-            if (e.target === generate13thModal) generate13thModal.style.display = 'none';
-        });
-    }
-
-    const renderGenerate13thTable = () => {
-        if (!generate13thTableBody) return;
-        if (generate13thRows.length === 0) {
-            generate13thTableBody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 20px; color: #999;">No active employees found</td></tr>';
-            if (generate13thGrandTotal) generate13thGrandTotal.value = '0.00';
-            return;
-        }
-        generate13thTableBody.innerHTML = generate13thRows.map((row, idx) => `
-            <tr>
-                <td style="text-align: center !important;"><button class="delete-13th-row-btn" data-idx="${idx}" style="background: none; border: none; cursor: pointer; font-size: 18px; color: #dc3545; padding: 4px;" title="Remove employee">&times;</button></td>
-                <td style="text-align: center !important;">${row.employeeName}</td>
-                <td style="text-align: center !important; border-left: 2px solid #e2e8f0;">${fmtMoney(row.lastYear || 0)}</td>
-                <td style="text-align: center !important;">${fmtMoney(row.lastYearBonus || 0)}</td>
-                <td style="text-align: center !important; border-right: 2px solid #e2e8f0;">${fmtMoney((Number(row.lastYear || 0) + Number(row.lastYearBonus || 0)))}</td>
-                <td style="text-align: center !important; border-left: 2px solid #e2e8f0;">${fmtMoney(row.amount || 0)}</td>
-                <td style="text-align: center !important;"><input type="number" class="generate-13th-this-year-bonus" data-idx="${idx}" value="${row.thisYearBonus || 0}" style="width: 100px; padding: 4px; border: 1px solid #D6D6D6; border-radius: 4px; text-align: center !important;"></td>
-                <td style="text-align: center !important; border-right: 2px solid #e2e8f0;" class="generate-13th-this-year-total">${fmtMoney((Number(row.amount || 0) + Number(row.thisYearBonus || 0)))}</td>
-            </tr>
-        `).join('');
-
-        generate13thTableBody.querySelectorAll('.generate-13th-this-year-bonus').forEach(input => {
-            input.addEventListener('input', (e) => {
-                const idx = parseInt(e.target.getAttribute('data-idx'), 10);
-                const bonus = Number(e.target.value) || 0;
-                generate13thRows[idx].thisYearBonus = bonus;
-                const totalCell = e.target.closest('tr').querySelector('.generate-13th-this-year-total');
-                if (totalCell) {
-                    totalCell.textContent = fmtMoney((Number(generate13thRows[idx].amount) || 0) + bonus);
-                }
-                updateGrandTotal();
-            });
-        });
-
-        generate13thTableBody.querySelectorAll('.delete-13th-row-btn').forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                const idx = parseInt(e.target.getAttribute('data-idx'), 10);
-                if (!isNaN(idx) && idx >= 0 && idx < generate13thRows.length) {
-                    generate13thRows.splice(idx, 1);
-                    renderGenerate13thTable();
-                    updateGrandTotal();
-                }
-            });
-        });
-
-        updateGrandTotal();
-    };
-
-    const updateGrandTotal = () => {
-        if (!generate13thGrandTotal) return;
-        const total = generate13thRows.reduce((sum, row) => {
-            const thisYearTotal = (Number(row.amount) || 0) + (Number(row.thisYearBonus) || 0);
-            return sum + thisYearTotal;
-        }, 0);
-        generate13thGrandTotal.value = fmtMoney(total);
-    };
-
-    const openGenerate13thModal = async () => {
-        generate13thRows = [];
-        renderGenerate13thTable();
-        if (generate13thModal) generate13thModal.style.display = 'flex';
-        if (generate13thLoading) generate13thLoading.style.display = 'flex';
-
-        try {
-            const res = await fetch('/api/employee-profiles/all?status=active');
-            if (!res.ok) throw new Error('Failed to load active employees');
-            const profiles = await res.json();
-            if (!Array.isArray(profiles)) return;
-
-            generate13thRows = profiles.map(profile => {
-                const empName = [profile.last_name, profile.first_name, profile.middle_name].filter(Boolean).join(', ');
-                const salaryAmount = Number(profile.salary_amount) || 0;
-                const salaryPayMode = profile.salary_pay_mode || 'Monthly';
-                const dailyRate = salaryPayMode === 'Daily' ? salaryAmount : salaryAmount / 22;
-                const daysWorked = 0;
-                const amount = daysWorked * dailyRate;
-                return {
-                    employeeId: profile.employee_id,
-                    employeeName: empName || profile.employee_id,
-                    daysWorked,
-                    rate: parseFloat(dailyRate.toFixed(2)),
-                    amount: parseFloat(amount.toFixed(2)),
-                    bonus: 0,
-                    lastYear: 0,
-                    lastYearBonus: 0,
-                    thisYearBonus: 0
-                };
-            });
-
-            const currentYear = new Date().getFullYear();
-            const lastYear = currentYear - 1;
-            const employeeIds = generate13thRows.map(r => r.employeeId).filter(Boolean);
-            if (employeeIds.length > 0) {
-                const batchRes = await fetch(`/api/employee-profiles/13th-month-batch?employee_ids=${encodeURIComponent(employeeIds.join(','))}&year=${encodeURIComponent(lastYear)}`);
-                if (batchRes.ok) {
-                    const lastYearData = await batchRes.json();
-                    generate13thRows.forEach(row => {
-                        if (lastYearData[row.employeeId] !== undefined) {
-                            row.lastYear = Number(lastYearData[row.employeeId]) || 0;
-                        }
-                    });
-                }
-            }
-
-            renderGenerate13thTable();
-        } catch (err) {
-            console.error('Failed to load active employees:', err);
-        } finally {
-            if (generate13thLoading) generate13thLoading.style.display = 'none';
-        }
-    };
+    initializeModal();
 
     const process13thBtn = document.getElementById('generate-year-end-13th-btn');
     if (process13thBtn) {
         process13thBtn.addEventListener('click', () => {
             openGenerate13thModal();
-        });
-    }
-
-    if (saveGenerate13thBtn) {
-        saveGenerate13thBtn.addEventListener('click', () => {
-            alert('Save clicked. Backend logic not yet implemented.');
         });
     }
 
@@ -306,11 +784,6 @@ ModuleComponents['hr-13th-month'] = (container) => {
     if (yearPicker) {
         yearPicker.value = new Date().getFullYear();
     }
-
-    const fmtMoney = (val) => {
-        const n = Number(val) || 0;
-        return 'P ' + n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    };
 
     const renderMonth13Table = (monthlyData, total) => {
         const tbody = document.getElementById('month13-table-body');
