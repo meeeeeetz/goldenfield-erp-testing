@@ -79,15 +79,9 @@ ModuleComponents['systems-user-management'] = (container) => {
                     <h3 id="user-modal-title">Add User</h3>
                     <button class="modal-close-btn" id="close-user-modal">&times;</button>
                 </div>
-                <div class="modal-meta-row">
-                    <div class="modal-field">
-                        <label>First Name</label>
-                        <input type="text" id="user-first-name" placeholder="First name">
-                    </div>
-                    <div class="modal-field">
-                        <label>Last Name</label>
-                        <input type="text" id="user-last-name" placeholder="Last name">
-                    </div>
+                <div class="modal-field">
+                    <label>Name</label>
+                    <input type="text" id="user-name" placeholder="Full name">
                 </div>
                 <div class="modal-field">
                     <label>Email</label>
@@ -95,7 +89,7 @@ ModuleComponents['systems-user-management'] = (container) => {
                 </div>
                 <div class="modal-field">
                     <label>Password</label>
-                    <input type="password" id="user-password" placeholder="Min 8 characters">
+                    <input type="password" id="user-password" placeholder="Min 8 characters (required for new user)">
                 </div>
                 <div class="modal-meta-row">
                     <div class="modal-field">
@@ -109,9 +103,8 @@ ModuleComponents['systems-user-management'] = (container) => {
                     <div class="modal-field">
                         <label>Status</label>
                         <select id="user-status" class="modal-select">
-                            <option value="ACTIVE">ACTIVE</option>
-                            <option value="INACTIVE">INACTIVE</option>
-                            <option value="SUSPENDED">SUSPENDED</option>
+                            <option value="ACTIVE">Active</option>
+                            <option value="INACTIVE">Inactive</option>
                         </select>
                     </div>
                 </div>
@@ -216,7 +209,7 @@ ModuleComponents['systems-user-management'] = (container) => {
                     <td>${new Date(u.created_at).toLocaleDateString()}</td>
                     <td>
                         <div class="user-action-cell">
-                            <button class="btn-primary user-action-btn" onclick="window.editUser(${u.id})">Edit</button>
+                            <button class="btn-primary user-action-btn" onclick="window.editUser(${u.id}, '${(u.first_name || '').replace(/'/g, "\\'")}', '${(u.last_name || '').replace(/'/g, "\\'")}', '${u.email}', '${u.role}', '${u.status}')">Edit</button>
                             ${u.id === currentUser.id ? `<button class="btn-secondary user-action-btn" onclick="window.openChangePassword()">Change Password</button>` : ''}
                             ${canDeactivate ? `<button class="btn-danger user-action-btn" onclick="window.deactivateUser(${u.id}, '${fullName.replace(/'/g, "\\'")}', '${u.status}')">${u.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}</button>` : ''}
                         </div>
@@ -276,8 +269,7 @@ ModuleComponents['systems-user-management'] = (container) => {
             addBtn.addEventListener('click', () => {
                 editingUserId = null;
                 document.getElementById('user-modal-title').textContent = 'Add User';
-                document.getElementById('user-first-name').value = '';
-                document.getElementById('user-last-name').value = '';
+                document.getElementById('user-name').value = '';
                 document.getElementById('user-email').value = '';
                 document.getElementById('user-password').value = '';
                 document.getElementById('user-role').value = 'USER';
@@ -292,19 +284,25 @@ ModuleComponents['systems-user-management'] = (container) => {
 
         if (saveUserBtn) {
             saveUserBtn.addEventListener('click', async () => {
-                const firstName = document.getElementById('user-first-name').value.trim();
-                const lastName = document.getElementById('user-last-name').value.trim();
+                const name = document.getElementById('user-name').value.trim();
                 const email = document.getElementById('user-email').value.trim();
                 const password = document.getElementById('user-password').value;
                 const role = document.getElementById('user-role').value;
                 const status = document.getElementById('user-status').value;
 
-                if (!email || !password) {
-                    alert('Email and password are required');
+                if (!name || !email) {
+                    alert('Name and email are required');
+                    return;
+                }
+                if (!editingUserId && !password) {
+                    alert('Password is required for new users');
                     return;
                 }
 
                 try {
+                    const [firstName, ...lastNameParts] = name.split(' ');
+                    const lastName = lastNameParts.join(' ');
+                    
                     if (editingUserId) {
                         const body = { firstName, lastName, email, role, status };
                         if (password) body.password = password;
@@ -358,23 +356,16 @@ ModuleComponents['systems-user-management'] = (container) => {
         document.getElementById('user-status-filter')?.addEventListener('change', () => { usersCurrentPage = 1; loadUsers(); });
     }
 
-    async function editUser(id) {
-        try {
-            const data = await apiCall(`/${id}`);
-            const user = data.user;
-            editingUserId = id;
-            document.getElementById('user-modal-title').textContent = 'Edit User';
-            document.getElementById('user-first-name').value = user.first_name || '';
-            document.getElementById('user-last-name').value = user.last_name || '';
-            document.getElementById('user-email').value = user.email || '';
-            document.getElementById('user-password').value = '';
-            document.getElementById('user-password').placeholder = 'Leave blank to keep current';
-            document.getElementById('user-role').value = user.role || 'USER';
-            document.getElementById('user-status').value = user.status || 'ACTIVE';
-            document.getElementById('user-modal').style.display = 'flex';
-        } catch (err) {
-            alert('Error loading user: ' + err.message);
-        }
+    function editUser(id, firstName, lastName, email, role, status) {
+        editingUserId = id;
+        document.getElementById('user-modal-title').textContent = 'Edit User';
+        document.getElementById('user-name').value = `${firstName || ''} ${lastName || ''}`.trim();
+        document.getElementById('user-email').value = email || '';
+        document.getElementById('user-password').value = '';
+        document.getElementById('user-password').placeholder = 'Leave blank to keep current';
+        document.getElementById('user-role').value = role || 'USER';
+        document.getElementById('user-status').value = status || 'ACTIVE';
+        document.getElementById('user-modal').style.display = 'flex';
     }
 
     async function deactivateUser(id, name, status) {
