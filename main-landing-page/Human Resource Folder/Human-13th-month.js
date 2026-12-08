@@ -362,77 +362,88 @@ const renderPrintPreviewContent = () => {
 };
 
 const buildAcknowledgementHTML = () => {
-    const currentYear = new Date().getFullYear();
     const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
     
-    let html = '';
+    // Group employees into pages of 4 (2x2 grid)
+    const pages = [];
+    for (let i = 0; i < S.generate13thRows.length; i += 4) {
+        pages.push(S.generate13thRows.slice(i, i + 4));
+    }
     
-    S.generate13thRows.forEach(row => {
-        const bonus = Number(row.thisYearBonus) || 0;
-        const total13th = Number(row.amount) || 0;
-        const grandTotal = total13th + bonus;
-        
-        const nameParts = row.employeeName.split(', ');
-        const lastName = nameParts[0] || '';
-        const firstName = nameParts.slice(1).join(' ') || '';
-        
-        html += `
-            <div class="acknowledgement-page" style="border: 1px solid #000; padding: 15mm; margin-bottom: 10mm; page-break-after: always; background: white;">
-                <div style="text-align: center; margin-bottom: 8px;">
-                    <div style="font-size: 16px; font-weight: bold;">13th Month Pay - Acknowledgement Receipt</div>
-                    <div style="font-size: 10px; color: #666; margin-top: 4px;">${today}</div>
-                </div>
-                
-                <table style="width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 8px;">
-                    <tbody>
-                        <tr>
-                            <td style="border: 1px solid #000; padding: 6px 8px; font-weight: bold; width: 30%;">Employee ID</td>
-                            <td style="border: 1px solid #000; padding: 6px 8px; text-align: center;">${row.employeeId}</td>
-                        </tr>
-                        <tr>
-                            <td style="border: 1px solid #000; padding: 6px 8px; font-weight: bold;">Last Name</td>
-                            <td style="border: 1px solid #000; padding: 6px 8px; text-align: center;">${lastName}</td>
-                        </tr>
-                        <tr>
-                            <td style="border: 1px solid #000; padding: 6px 8px; font-weight: bold;">First Name</td>
-                            <td style="border: 1px solid #000; padding: 6px 8px; text-align: center;">${firstName}</td>
-                        </tr>
-                        <tr>
-                            <td style="border: 1px solid #000; padding: 6px 8px; font-weight: bold;">Date</td>
-                            <td style="border: 1px solid #000; padding: 6px 8px; text-align: center;">${today}</td>
-                        </tr>
-                        <tr>
-                            <td style="border: 1px solid #000; padding: 6px 8px; font-weight: bold;">Total 13th Month</td>
-                            <td style="border: 1px solid #000; padding: 6px 8px; text-align: right;">${fmtMoney(total13th)}</td>
-                        </tr>
-                        <tr>
-                            <td style="border: 1px solid #000; padding: 6px 8px; font-weight: bold;">Total Bonus</td>
-                            <td style="border: 1px solid #000; padding: 6px 8px; text-align: right;">${fmtMoney(bonus)}</td>
-                        </tr>
-                        <tr>
-                            <td style="border: 1px solid #000; padding: 6px 8px; font-weight: bold; background: #f0f0f0;">Grand Total</td>
-                            <td style="border: 1px solid #000; padding: 6px 8px; text-align: right; font-weight: bold; background: #f0f0f0;">${fmtMoney(grandTotal)}</td>
-                        </tr>
-                    </tbody>
-                </table>
-                
-                <div style="margin-top: 30px;">
-                    <div style="display: flex; justify-content: space-between; margin-top: 40px;">
-                        <div style="width: 45%; text-align: center;">
-                            <div style="border-top: 1px solid #000; padding-top: 4px; font-size: 11px;">Employee Signature</div>
-                            <div style="height: 40px;"></div>
-                            <div style="border-top: 1px solid #000; padding-top: 4px; font-size: 11px;">Date</div>
-                        </div>
-                        <div style="width: 45%; text-align: center;">
-                            <div style="border-top: 1px solid #000; padding-top: 4px; font-size: 11px;">Authorized Signature</div>
-                            <div style="height: 40px;"></div>
-                            <div style="border-top: 1px solid #000; padding-top: 4px; font-size: 11px;">Date</div>
+    let html = pages.map((page, pageIndex) => {
+        const slips = page.map(row => {
+            const bonus = Number(row.thisYearBonus) || 0;
+            const total13th = Number(row.amount) || 0;
+            const grandTotal = total13th + bonus;
+            
+            const nameParts = row.employeeName.split(', ');
+            const lastName = nameParts[0] || '';
+            const firstName = nameParts.slice(1).join(' ') || '';
+            
+            return `
+                <div class="acknowledgement-slip" style="border: 1px solid #000; padding: 3mm; background: white; page-break-inside: avoid;">
+                    <div style="text-align: center; margin-bottom: 4px;">
+                        <div style="font-size: 10px; font-weight: bold;">13th Month Pay - Acknowledgement Receipt</div>
+                        <div style="font-size: 7px; color: #666;">${today}</div>
+                    </div>
+                    
+                    <table style="width: 100%; border-collapse: collapse; font-size: 8px; margin-bottom: 4px;">
+                        <tbody>
+                            <tr>
+                                <td style="border: 1px solid #000; padding: 3px 4px; font-weight: bold; width: 40%;">Employee ID</td>
+                                <td style="border: 1px solid #000; padding: 3px 4px; text-align: center; font-size: 7px;">${row.employeeId}</td>
+                            </tr>
+                            <tr>
+                                <td style="border: 1px solid #000; padding: 3px 4px; font-weight: bold;">Last Name</td>
+                                <td style="border: 1px solid #000; padding: 3px 4px; text-align: center; font-size: 7px;">${lastName}</td>
+                            </tr>
+                            <tr>
+                                <td style="border: 1px solid #000; padding: 3px 4px; font-weight: bold;">First Name</td>
+                                <td style="border: 1px solid #000; padding: 3px 4px; text-align: center; font-size: 7px;">${firstName}</td>
+                            </tr>
+                            <tr>
+                                <td style="border: 1px solid #000; padding: 3px 4px; font-weight: bold;">Date</td>
+                                <td style="border: 1px solid #000; padding: 3px 4px; text-align: center; font-size: 7px;">${today}</td>
+                            </tr>
+                            <tr>
+                                <td style="border: 1px solid #000; padding: 3px 4px; font-weight: bold;">Total 13th Month</td>
+                                <td style="border: 1px solid #000; padding: 3px 4px; text-align: right; font-size: 7px;">${fmtMoney(total13th)}</td>
+                            </tr>
+                            <tr>
+                                <td style="border: 1px solid #000; padding: 3px 4px; font-weight: bold;">Total Bonus</td>
+                                <td style="border: 1px solid #000; padding: 3px 4px; text-align: right; font-size: 7px;">${fmtMoney(bonus)}</td>
+                            </tr>
+                            <tr>
+                                <td style="border: 1px solid #000; padding: 3px 4px; font-weight: bold; background: #f0f0f0;">Grand Total</td>
+                                <td style="border: 1px solid #000; padding: 3px 4px; text-align: right; font-weight: bold; background: #f0f0f0; font-size: 7px;">${fmtMoney(grandTotal)}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    
+                    <div style="margin-top: 8px;">
+                        <div style="display: flex; justify-content: space-between; margin-top: 12px;">
+                            <div style="width: 48%; text-align: center;">
+                                <div style="border-top: 1px solid #000; padding-top: 2px; font-size: 7px;">Employee Signature</div>
+                                <div style="height: 20px;"></div>
+                                <div style="border-top: 1px solid #000; padding-top: 2px; font-size: 7px;">Date</div>
+                            </div>
+                            <div style="width: 48%; text-align: center;">
+                                <div style="border-top: 1px solid #000; padding-top: 2px; font-size: 7px;">Authorized Signature</div>
+                                <div style="height: 20px;"></div>
+                                <div style="border-top: 1px solid #000; padding-top: 2px; font-size: 7px;">Date</div>
+                            </div>
                         </div>
                     </div>
                 </div>
+            `;
+        }).join('');
+        
+        return `
+            <div style="page-break-before: ${pageIndex === 0 ? 'auto' : 'always'}; display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-bottom: 4mm;">
+                ${slips}
             </div>
         `;
-    });
+    }).join('');
     
     return html;
 };
@@ -556,9 +567,11 @@ const openPrintWindow = () => {
     const title = isAcknowledgement ? '13th Month Acknowledgement Receipt' : '13th Month Pay Summary';
     
     const css = isAcknowledgement ? `
-        @page { size: portrait; margin: 15mm; }
+        @page { size: portrait; margin: 10mm; }
         body { font-family: Arial, sans-serif; margin: 0; padding: 0; background: white; color: #000; }
-        .acknowledgement-page { page-break-after: always; }
+        @media print {
+            .acknowledgement-slip { page-break-inside: avoid; }
+        }
     ` : `
         @page { size: A4 landscape; margin: 6mm; }
         @media print {
