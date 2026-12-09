@@ -1518,6 +1518,36 @@ body {
     color: #8e7500;
 }
 
+.status-draft {
+    border-color: #94a3b8;
+    background-color: #f1f5f9;
+    color: #475569;
+}
+
+.status-processed {
+    border-color: #3b82f6;
+    background-color: #dbeafe;
+    color: #1e40af;
+}
+
+.status-approved {
+    border-color: #22c55e;
+    background-color: #dcfce7;
+    color: #166534;
+}
+
+.status-rejected {
+    border-color: #ef4444;
+    background-color: #fee2e2;
+    color: #991b1b;
+}
+
+.status-paid {
+    border-color: #16a34a;
+    background-color: #dcfce7;
+    color: #14532d;
+}
+
 .reconcile-unreconciled {
     border-color: #e74c3c;
     background-color: #fadbd8;

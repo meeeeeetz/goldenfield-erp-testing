@@ -1,6 +1,12 @@
 if (typeof ModuleComponents === 'undefined') { window.ModuleComponents = {}; }
 
-if (!document.getElementById('hr-13th-month-spin-style')) {
+// Prevent double-loading
+if (window.__HR13thMonthLoaded) {
+    // Module already loaded, skip
+} else {
+    window.__HR13thMonthLoaded = true;
+
+    if (!document.getElementById('hr-13th-month-spin-style')) {
     const style = document.createElement('style');
     style.id = 'hr-13th-month-spin-style';
     style.textContent = `@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`;
@@ -43,8 +49,7 @@ if (!window.HR13thMonthState) {
         printTabAcknowledgementBtn: null
     };
 }
-
-const S = window.HR13thMonthState;
+var S = window.HR13thMonthState;
 
 const fmtMoney = (val) => {
     const n = Number(val) || 0;
@@ -439,6 +444,10 @@ const handleFinalSave = async () => {
         
         alert(`Successfully saved ${result.records.length} records (Batch: ${result.batch_id})`);
         S.printPreviewModal.style.display = 'none';
+        // Refresh transactions table
+        if (typeof loadThirteenthMonthTransactions === 'function') {
+            loadThirteenthMonthTransactions();
+        }
     } catch (error) {
         alert(`Error saving: ${error.message}`);
     } finally {
@@ -867,24 +876,30 @@ ModuleComponents['hr-13th-month'] = (container) => {
             </div>
         </div>
         <div class="card graph-placeholder month13-transaction-card">
-            <h3>13thmonth pay transactions</h3>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <h3 style="margin: 0;">13th Month Pay Transactions</h3>
+                <button id="refresh-13th-transactions" class="btn-secondary" style="padding: 6px 12px; font-size: 12px;">Refresh</button>
+            </div>
             <div class="table-wrap">
-                <table class="data-table product-table">
+                <table class="data-table product-table" id="thirteenth-month-transactions-table">
                     <thead>
                         <tr>
-                            <th style="text-align: center !important;">13thmonth transaction ID</th>
-                            <th style="text-align: center !important;">Date</th>
-                            <th style="text-align: center !important;">Remarks</th>
-                            <th style="text-align: center !important;">Amount</th>
-                            <th style="text-align: center !important;">Mode of payment</th>
-                            <th style="text-align: center !important;">Reference</th>
-                            <th style="text-align: center !important;">Payment Status</th>
+                            <th style="text-align: center !important;">Thirteenth Mo ID</th>
+                            <th style="text-align: center !important;">Batch ID</th>
+                            <th style="text-align: center !important;">Employee ID</th>
+                            <th style="text-align: center !important;">Last Name</th>
+                            <th style="text-align: center !important;">First Name</th>
+                            <th style="text-align: center !important;">Year</th>
+                            <th style="text-align: center !important;">Months Worked</th>
+                            <th style="text-align: center !important;">Thirteenth Month</th>
+                            <th style="text-align: center !important;">Bonus</th>
+                            <th style="text-align: center !important;">Total</th>
+                            <th style="text-align: center !important;">Status</th>
+                            <th style="text-align: center !important;">Action</th>
                         </tr>
                     </thead>
-                    <tbody>
-                        <tr><td>13M-001</td><td>2026-07-01</td><td>Year-end payout</td><td>P 234,567.00</td><td>Bank Transfer</td><td>REF-13M-001</td><td>Paid</td></tr>
-                        <tr><td>13M-002</td><td>2026-06-15</td><td>Prorated payout</td><td>P 34,500.00</td><td>Cash</td><td>REF-13M-002</td><td>Pending</td></tr>
-                        <tr><td>13M-003</td><td>2025-12-20</td><td>Last year payout</td><td>P 350,000.00</td><td>Bank Transfer</td><td>REF-13M-003</td><td>Paid</td></tr>
+                    <tbody id="thirteenth-month-transactions-body">
+                        <tr><td colspan="12" style="text-align: center; padding: 20px; color: #999;">Loading transactions...</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -1025,7 +1040,100 @@ ModuleComponents['hr-13th-month'] = (container) => {
             }
         });
     }
+
+    // Load 13th month pay transactions from database
+    loadThirteenthMonthTransactions();
 };
+
+    // Load 13th Month Pay Transactions from database
+    async function loadThirteenthMonthTransactions() {
+        const tbody = document.getElementById('thirteenth-month-transactions-body');
+        if (!tbody) return;
+        
+        tbody.innerHTML = '<tr><td colspan="12" style="text-align: center; padding: 20px; color: #999;">Loading transactions...</td></tr>';
+        
+        try {
+            const res = await fetch('/api/thirteenth-month-pay');
+            if (!res.ok) throw new Error('Failed to load transactions');
+            const records = await res.json();
+            
+            if (!records || records.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="12" style="text-align: center; padding: 20px; color: #999;">No transactions found</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = records.map(record => `
+                <tr>
+                    <td style="text-align: center;">${record.id || ''}</td>
+                    <td style="text-align: center;">${record.batch_id || ''}</td>
+                    <td style="text-align: center;">${record.employee_id || ''}</td>
+                    <td style="text-align: center;">${record.last_name || ''}</td>
+                    <td style="text-align: center;">${record.first_name || ''}</td>
+                    <td style="text-align: center;">${record.year || ''}</td>
+                    <td style="text-align: center;">${record.months_worked || ''}</td>
+                    <td style="text-align: right; padding-right: 12px;">${fmtMoney(record.thirteenth_month)}</td>
+                    <td style="text-align: right; padding-right: 12px;">${fmtMoney(record.bonus)}</td>
+                    <td style="text-align: right; padding-right: 12px; font-weight: 600;">${fmtMoney(record.total_amount)}</td>
+                    <td style="text-align: center;">
+                        <span class="status-badge status-${(record.status || '').toLowerCase()}">${record.status || 'Draft'}</span>
+                    </td>
+                    <td style="text-align: center;">
+                        <div style="display: flex; justify-content: center; gap: 8px;">
+                            <button class="action-icon approve-btn" data-id="${record.id}" title="Approve" style="background: none; border: none; cursor: pointer; font-size: 18px; color: #22c55e;">👍</button>
+                            <button class="action-icon reject-btn" data-id="${record.id}" title="Reject" style="background: none; border: none; cursor: pointer; font-size: 18px; color: #ef4444;">👎</button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+            
+            // Add event listeners for action buttons
+            tbody.querySelectorAll('.approve-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const id = e.currentTarget.getAttribute('data-id');
+                    updateTransactionStatus(id, 'Approved');
+                });
+            });
+            
+            tbody.querySelectorAll('.reject-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const id = e.currentTarget.getAttribute('data-id');
+                    updateTransactionStatus(id, 'Rejected');
+                });
+            });
+            
+        } catch (err) {
+            console.error('Failed to load 13th month transactions:', err);
+            tbody.innerHTML = '<tr><td colspan="12" style="text-align: center; padding: 20px; color: #ef4444;">Error loading transactions</td></tr>';
+        }
+    }
+
+    // Refresh button
+    const refreshBtn = document.getElementById('refresh-13th-transactions');
+    if (refreshBtn) {
+        refreshBtn.addEventListener('click', loadThirteenthMonthTransactions);
+    }
+
+    // Initial load
+    loadThirteenthMonthTransactions();
+
+// Update transaction status (thumbs up/down)
+async function updateTransactionStatus(id, status) {
+    try {
+        const res = await fetch(`/api/thirteenth-month-pay/${id}/status`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status })
+        });
+        
+        if (!res.ok) throw new Error('Failed to update status');
+        
+        // Reload transactions
+        loadThirteenthMonthTransactions();
+    } catch (err) {
+        console.error('Failed to update status:', err);
+        alert('Failed to update status: ' + err.message);
+    }
+}
 
 function initializeModule(contentArea) {
     const currentTab = window.__currentTabId || 'human-resources';
@@ -1036,3 +1144,5 @@ function initializeModule(contentArea) {
     }
     render(contentArea);
 }
+
+} // End of module load guard

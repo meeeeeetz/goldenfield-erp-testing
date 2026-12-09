@@ -28,11 +28,17 @@ class VetSuppliesCategoryController {
         const query = `
             INSERT INTO vet_supplies_categories 
             (category_id, category_name, created_by) 
-            VALUES ($1, $2, $3)
+            VALUES (
+                COALESCE(
+                    NULLIF($1, '')::varchar,
+                    'VeSuCatID-' || (SELECT COALESCE(MAX(CAST(SUBSTRING(category_id FROM '\\d+') AS INTEGER)), 0) + 1 FROM vet_supplies_categories)
+                ),
+                $2, $3
+            )
             RETURNING *
         `;
         const result = await this.db.query(query, [
-            category_id,
+            category_id || null,
             category_name,
             created_by || null
         ]);

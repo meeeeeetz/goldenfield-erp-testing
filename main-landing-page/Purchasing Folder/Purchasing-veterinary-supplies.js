@@ -2484,7 +2484,7 @@ ModuleComponents['purchasing-veterinary-supplies'] = (container) => {
 
                     for (let i = 0; i < data.length; i++) {
                         const order = data[i];
-                        const item = orderVetSuppliesItems[i];
+                        const item = itemsToSave[i];
 
                         try {
                             const expenseNextRes = await fetch('/api/expenses/next-id', {
