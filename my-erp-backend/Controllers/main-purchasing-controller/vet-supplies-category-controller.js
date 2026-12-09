@@ -25,24 +25,54 @@ class VetSuppliesCategoryController {
 
     async addCategory(categoryData) {
         const { category_id, category_name, created_by } = categoryData;
-        const query = `
-            INSERT INTO vet_supplies_categories 
-            (category_id, category_name, created_by) 
-            VALUES (
-                COALESCE(
-                    NULLIF($1, '')::varchar,
-                    'VeSuCatID-' || (SELECT COALESCE(MAX(CAST(SUBSTRING(category_id FROM '\\d+') AS INTEGER)), 0) + 1 FROM vet_supplies_categories)
-                ),
-                $2, $3
-            )
-            RETURNING *
-        `;
-        const result = await this.db.query(query, [
-            category_id || null,
-            category_name,
-            created_by || null
-        ]);
-        return result.rows[0];
+        const client = await this.db.connect();
+        try {
+            await client.query('BEGIN');
+            
+            let finalCategoryId = category_id;
+            if (!finalCategoryId || finalCategoryId === '') {
+                const idQuery = "SELECT COALESCE(MAX(CAST(SUBSTRING(category_id FROM '\\d+') AS INTEGER)), 0) + 1 as next_num FROM vet_supplies_categories";
+                const idResult = await client.query(idQuery);
+                finalCategoryId = 'VeSuCatID-' + idResult.rows[0].next_num;
+            }
+
+            // Check if category_id already exists, if so update instead
+            const checkQuery = 'SELECT id FROM vet_supplies_categories WHERE category_id = $1';
+            const checkResult = await client.query(checkQuery, [finalCategoryId]);
+            
+            let result;
+            if (checkResult.rows.length > 0) {
+                // Update existing
+                const updateQuery = `
+                    UPDATE vet_supplies_categories 
+                    SET category_name = $1, created_by = $2
+                    WHERE category_id = $3
+                    RETURNING *
+                `;
+                result = await client.query(updateQuery, [category_name, created_by || null, finalCategoryId]);
+            } else {
+                // Insert new
+                const insertQuery = `
+                    INSERT INTO vet_supplies_categories 
+                    (category_id, category_name, created_by) 
+                    VALUES ($1, $2, $3)
+                    RETURNING *
+                `;
+                result = await client.query(insertQuery, [
+                    finalCategoryId,
+                    category_name,
+                    created_by || null
+                ]);
+            }
+            
+            await client.query('COMMIT');
+            return result.rows[0];
+        } catch (error) {
+            await client.query('ROLLBACK');
+            throw error;
+        } finally {
+            client.release();
+        }
     }
 
     async updateCategory(categoryId, categoryData) {

@@ -17,8 +17,6 @@ CREATE TABLE IF NOT EXISTS thirteenth_month_pay (
     status VARCHAR(20) DEFAULT 'Draft',
     batch_id VARCHAR(50),
     payment_date DATE,
-    approved_by VARCHAR(100),
-    approved_at TIMESTAMP,
     remarks TEXT,
     created_by VARCHAR(100) NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

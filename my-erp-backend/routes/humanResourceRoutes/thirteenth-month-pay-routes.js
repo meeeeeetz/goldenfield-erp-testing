@@ -104,11 +104,11 @@ router.put('/:id', async (req, res) => {
 // Update record status
 router.patch('/:id/status', async (req, res) => {
     try {
-        const { status, approved_by } = req.body;
+        const { status } = req.body;
         if (!status) {
             return res.status(400).json({ error: 'status is required' });
         }
-        const record = await controller.updateThirteenthMonthPayStatus(req.params.id, status, approved_by);
+        const record = await controller.updateThirteenthMonthPayStatus(req.params.id, status);
         if (record) {
             res.json(record);
         } else {
@@ -122,11 +122,11 @@ router.patch('/:id/status', async (req, res) => {
 // Update batch status
 router.patch('/batch/:batchId/status', async (req, res) => {
     try {
-        const { status, approved_by } = req.body;
+        const { status } = req.body;
         if (!status) {
             return res.status(400).json({ error: 'status is required' });
         }
-        const records = await controller.updateBatchStatus(req.params.batchId, status, approved_by);
+        const records = await controller.updateBatchStatus(req.params.batchId, status);
         res.json(records);
     } catch (error) {
         res.status(500).json({ error: error.message });
@@ -167,11 +167,17 @@ router.delete('/:id', async (req, res) => {
     }
 });
 
-// Delete entire batch
-router.delete('/batch/:batchId', async (req, res) => {
+// Create batch_payroll from 13th month pay batch
+router.post('/create-batch-payroll', async (req, res) => {
     try {
-        const records = await controller.deleteBatch(req.params.batchId);
-        res.json({ success: true, deleted_count: records.length });
+        const { batch_id, created_by } = req.body;
+        
+        if (!batch_id) {
+            return res.status(400).json({ error: 'batch_id is required' });
+        }
+        
+        const batch = await controller.createBatchPayrollFrom13thMonth(batch_id, created_by);
+        res.status(201).json(batch);
     } catch (error) {
         res.status(500).json({ error: error.message });
     }

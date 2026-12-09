@@ -44,16 +44,27 @@ class ThirteenthMonthPayController {
             
             const records = data.records || [];
             const createdBy = data.created_by || 'System';
+            const year = records[0]?.year || new Date().getFullYear();
+            const employeeIds = records.map(r => r.employee_id).filter(Boolean);
+            
+            // Fetch monthly data to calculate months_worked
+            let monthsWorkedMap = {};
+            if (employeeIds.length > 0) {
+                const monthlyData = await this._getMonthlyDataForMonthsWorked(client, employeeIds, year);
+                monthsWorkedMap = this._calculateMonthsWorked(monthlyData);
+            }
             
             const insertedRecords = [];
             
             for (const record of records) {
+                const monthsWorked = monthsWorkedMap[record.employee_id] || 12;
+                
                 const query = `
                     INSERT INTO thirteenth_month_pay (
                         employee_id, last_name, first_name, year, months_worked,
                         thirteenth_month, bonus, status, batch_id,
-                        payment_date, approved_by, approved_at, remarks, created_by
-                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+                        payment_date, remarks, created_by
+                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
                     RETURNING *
                 `;
                 const values = [
@@ -61,14 +72,12 @@ class ThirteenthMonthPayController {
                     record.last_name,
                     record.first_name,
                     record.year || new Date().getFullYear(),
-                    record.months_worked || 12,
+                    monthsWorked,
                     record.thirteenth_month || 0,
                     record.bonus || 0,
                     record.status || 'Draft',
                     batchId,
                     record.payment_date || null,
-                    record.approved_by || null,
-                    record.approved_at || null,
                     record.remarks || null,
                     createdBy
                 ];
@@ -86,6 +95,53 @@ class ThirteenthMonthPayController {
         }
     }
 
+    async _getMonthlyDataForMonthsWorked(client, employeeIds, year) {
+        const startDate = `${year}-01-01`;
+        const endDate = `${year}-12-31`;
+        
+        const attendanceQuery = `
+            SELECT 
+                employee_id,
+                EXTRACT(MONTH FROM date)::int AS month,
+                COALESCE(SUM(actual_payable_hours), 0) / 8 AS days_worked
+            FROM attendance_log
+            WHERE employee_id = ANY($1::text[])
+                AND date >= $2
+                AND date <= $3
+                AND time_in IS NOT NULL
+                AND time_out IS NOT NULL
+                AND status NOT IN ('Rejected', 'Pending')
+            GROUP BY employee_id, EXTRACT(MONTH FROM date)
+            ORDER BY employee_id, month ASC
+        `;
+        const attendanceResult = await client.query(attendanceQuery, [employeeIds, startDate, endDate]);
+        
+        const attendanceByEmployee = new Map();
+        attendanceResult.rows.forEach(row => {
+            if (!attendanceByEmployee.has(row.employee_id)) {
+                attendanceByEmployee.set(row.employee_id, []);
+            }
+            attendanceByEmployee.get(row.employee_id).push({
+                month: row.month,
+                daysWorked: Number(row.days_worked) || 0
+            });
+        });
+        
+        return attendanceByEmployee;
+    }
+
+    _calculateMonthsWorked(attendanceByEmployee) {
+        const result = {};
+        attendanceByEmployee.forEach((months, empId) => {
+            let count = 0;
+            months.forEach(m => {
+                if (m.daysWorked > 0) count++;
+            });
+            result[empId] = count;
+        });
+        return result;
+    }
+
     async generateBatchId(client) {
         const result = await client.query('SELECT generate_thirteenth_month_batch_id() as batch_id');
         return result.rows[0].batch_id;
@@ -99,7 +155,7 @@ class ThirteenthMonthPayController {
         const allowedFields = [
             'last_name', 'first_name', 'year', 'months_worked',
             'thirteenth_month', 'bonus', 'status', 'batch_id',
-            'payment_date', 'approved_by', 'approved_at', 'remarks'
+            'payment_date', 'remarks'
         ];
         
         for (const field of allowedFields) {
@@ -127,25 +183,25 @@ class ThirteenthMonthPayController {
         return result.rows[0];
     }
 
-    async updateThirteenthMonthPayStatus(id, status, approvedBy = null) {
+    async updateThirteenthMonthPayStatus(id, status) {
         const query = `
             UPDATE thirteenth_month_pay 
-            SET status = $1, approved_by = $2, approved_at = CASE WHEN $1 = 'Paid' OR $1 = 'Processed' THEN CURRENT_TIMESTAMP ELSE approved_at END, updated_at = CURRENT_TIMESTAMP
-            WHERE id = $3
+            SET status = $1, updated_at = CURRENT_TIMESTAMP
+            WHERE id = $2
             RETURNING *
         `;
-        const result = await this.db.query(query, [status, approvedBy, id]);
+        const result = await this.db.query(query, [status, id]);
         return result.rows[0];
     }
 
-    async updateBatchStatus(batchId, status, approvedBy = null) {
+    async updateBatchStatus(batchId, status) {
         const query = `
             UPDATE thirteenth_month_pay 
-            SET status = $1, approved_by = $2, approved_at = CASE WHEN $1 = 'Paid' OR $1 = 'Processed' THEN CURRENT_TIMESTAMP ELSE approved_at END, updated_at = CURRENT_TIMESTAMP
-            WHERE batch_id = $3
+            SET status = $1, updated_at = CURRENT_TIMESTAMP
+            WHERE batch_id = $2
             RETURNING *
         `;
-        const result = await this.db.query(query, [status, approvedBy, batchId]);
+        const result = await this.db.query(query, [status, batchId]);
         return result.rows;
     }
 
@@ -189,6 +245,118 @@ class ThirteenthMonthPayController {
         `;
         const result = await this.db.query(query, [year]);
         return result.rows;
+    }
+
+    async createBatchPayrollFrom13thMonth(batchId, createdBy) {
+        const client = await this.db.connect();
+        try {
+            await client.query('BEGIN');
+            
+            // Get next batch reference (BtPaRol-N format)
+            const batchRefResult = await client.query("SELECT nextval('batch_payroll_seq') AS next_num");
+            const nextNum = batchRefResult.rows[0]?.next_num;
+            if (!nextNum) throw new Error('Failed to generate batch reference');
+            const batchReference = 'BtPaRol-' + String(nextNum);
+            
+            // Get 13th month pay records for this batch
+            const recordsQuery = `
+                SELECT * FROM thirteenth_month_pay WHERE batch_id = $1
+            `;
+            const recordsResult = await client.query(recordsQuery, [batchId]);
+            const records = recordsResult.rows;
+            
+            if (!records || records.length === 0) {
+                throw new Error('No 13th month pay records found for this batch');
+            }
+            
+            const year = records[0].year;
+            const payPeriodStart = new Date(year, 0, 1); // Jan 1
+            const payPeriodEnd = new Date(year, 11, 31); // Dec 31
+            
+            const payrollCount = records.length;
+            const totalGrossPay = records.reduce((sum, r) => sum + Number(r.total_amount || 0), 0);
+            const totalGrossDeduction = 0;
+            const totalNetPay = totalGrossPay;
+            
+            // Insert into batch_payroll
+            const batchQuery = `
+                INSERT INTO batch_payroll (
+                    batch_reference, date_start, date_end, pay_period_start, pay_period_end,
+                    payroll_count, total_gross_pay, total_gross_deduction, total_net_pay, status
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'Pending')
+                RETURNING *
+            `;
+            const batchValues = [
+                batchReference,
+                payPeriodStart,
+                payPeriodEnd,
+                payPeriodStart,
+                payPeriodEnd,
+                payrollCount,
+                totalGrossPay.toFixed(2),
+                totalGrossDeduction.toFixed(2),
+                totalNetPay.toFixed(2)
+            ];
+            const batchResult = await client.query(batchQuery, batchValues);
+            const batch = batchResult.rows[0];
+            
+            // Update 13th month pay records with the batch_payroll reference
+            await client.query(
+                `UPDATE thirteenth_month_pay SET batch_id = $1 WHERE batch_id = $2`,
+                [batchReference, batchId]
+            );
+            
+            // Create expense record for 13th month pay
+            await this._create13thMonthExpense(client, batchReference, year, payrollCount, totalGrossPay);
+            
+            await client.query('COMMIT');
+            return batch;
+        } catch (error) {
+            await client.query('ROLLBACK');
+            throw error;
+        } finally {
+            client.release();
+        }
+    }
+
+    async _create13thMonthExpense(client, trackingId, year, employeeCount, totalAmount) {
+        // Get next expense list ID (ExLiID-N format)
+        const expenseIdResult = await client.query(
+            "SELECT MAX(CAST(SUBSTRING(expense_list_id FROM '[0-9]+') AS INTEGER)) as max_num FROM expenses"
+        );
+        const maxNum = expenseIdResult.rows[0]?.max_num || 0;
+        const expenseListId = 'ExLiID-' + String(maxNum + 1).padStart(6, '0');
+        
+        const date = new Date().toISOString().split('T')[0]; // Today's date
+        const accountingCode = '5120';
+        const expenseType = 'Direct Farm Labor & Overtime';
+        const description = `13th month pay for the year ${year}`;
+        const remarks = `${employeeCount} Employees at the end of the year`;
+        
+        const expenseQuery = `
+            INSERT INTO expenses (
+                expense_list_id, tracking_id, date, accounting_code, expense_type,
+                description, remarks, total_amount, account_source, cleared_date,
+                status, reconcile_status
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+            RETURNING *
+        `;
+        const expenseValues = [
+            expenseListId,
+            trackingId, // tracking_id = BtPaRol-XX
+            date,
+            accountingCode,
+            expenseType,
+            description,
+            remarks,
+            totalAmount.toFixed(2),
+            null, // account_source
+            null, // cleared_date
+            'Pending', // status
+            'Unreconciled' // reconcile_status
+        ];
+        
+        await client.query(expenseQuery, expenseValues);
     }
 }
 

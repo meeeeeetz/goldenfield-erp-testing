@@ -1,12 +1,7 @@
+// Guard against re-execution on tab switch
 if (typeof ModuleComponents === 'undefined') { window.ModuleComponents = {}; }
 
-// Prevent double-loading
-if (window.__HR13thMonthLoaded) {
-    // Module already loaded, skip
-} else {
-    window.__HR13thMonthLoaded = true;
-
-    if (!document.getElementById('hr-13th-month-spin-style')) {
+if (!document.getElementById('hr-13th-month-spin-style')) {
     const style = document.createElement('style');
     style.id = 'hr-13th-month-spin-style';
     style.textContent = `@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`;
@@ -46,24 +41,61 @@ if (!window.HR13thMonthState) {
         printPreviewMonthlyData: {},
         printPreviewActiveTab: 'summary',
         printTabSummaryBtn: null,
-        printTabAcknowledgementBtn: null
+        printTabAcknowledgementBtn: null,
+        abortController: null,
+        searchDebounce: null,
+        selectedEmployeeId: null
     };
 }
 var S = window.HR13thMonthState;
 
-const fmtMoney = (val) => {
+window.cleanup13thMonthModule = window.cleanup13thMonthModule || function cleanup13thMonthModule() {
+    // Abort any pending requests
+    if (S.abortController) {
+        S.abortController.abort();
+        S.abortController = null;
+    }
+    
+    // Clear timers
+    if (S.searchDebounce) {
+        clearTimeout(S.searchDebounce);
+        S.searchDebounce = null;
+    }
+    
+    // Remove modals from DOM
+    if (S.generate13thModal && S.generate13thModal.parentNode) {
+        S.generate13thModal.parentNode.removeChild(S.generate13thModal);
+        S.generate13thModal = null;
+    }
+    if (S.printPreviewModal && S.printPreviewModal.parentNode) {
+        S.printPreviewModal.parentNode.removeChild(S.printPreviewModal);
+        S.printPreviewModal = null;
+    }
+    
+    // Reset state flags
+    S.isModalInitialized = false;
+    S.isPrintPreviewInitialized = false;
+    S.selectedEmployeeId = null;
+};
+
+// Register cleanup on page unload
+if (typeof window !== 'undefined') {
+    window.addEventListener('beforeunload', window.cleanup13thMonthModule);
+}
+
+var fmtMoney = (val) => {
     const n = Number(val) || 0;
     return 'P ' + n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
 
-const parseMoney = (str) => {
+var parseMoney = (str) => {
     if (!str) return 0;
     const cleaned = str.replace(/[P,\s]/g, '');
     const num = parseFloat(cleaned);
     return isNaN(num) ? 0 : num;
 };
 
-const formatInputMoney = (str) => {
+var formatInputMoney = (str) => {
     if (!str) return '';
     let cleaned = str.replace(/[^0-9.]/g, '');
     const parts = cleaned.split('.');
@@ -76,7 +108,7 @@ const formatInputMoney = (str) => {
     return parts.join('.');
 };
 
-const updateGrandTotal = () => {
+var updateGrandTotal = () => {
     if (!S.generate13thGrandTotal) return;
     const total = S.generate13thRows.reduce((sum, row) => {
         const thisYearTotal = (Number(row.amount) || 0) + (Number(row.thisYearBonus) || 0);
@@ -85,7 +117,7 @@ const updateGrandTotal = () => {
     S.generate13thGrandTotal.value = fmtMoney(total);
 };
 
-const renderGenerate13thTable = () => {
+var renderGenerate13thTable = () => {
     if (!S.generate13thTableBody) return;
     if (S.generate13thRows.length === 0) {
         S.generate13thTableBody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 20px; color: #999;">No active employees found</td></tr>';
@@ -139,14 +171,18 @@ const renderGenerate13thTable = () => {
     updateGrandTotal();
 };
 
-const openGenerate13thModal = async () => {
+var openGenerate13thModal = async () => {
     S.generate13thRows = [];
     renderGenerate13thTable();
     if (S.generate13thModal) S.generate13thModal.style.display = 'flex';
     if (S.generate13thLoading) S.generate13thLoading.style.display = 'flex';
 
+    // Create AbortController for this modal session
+    S.abortController = new AbortController();
+    const signal = S.abortController.signal;
+
     try {
-        const res = await fetch('/api/employee-profiles/all?status=active');
+        const res = await fetch('/api/employee-profiles/all?status=active', { signal });
         if (!res.ok) throw new Error('Failed to load active employees');
         const profiles = await res.json();
         if (!Array.isArray(profiles)) return;
@@ -174,8 +210,8 @@ const openGenerate13thModal = async () => {
         const employeeIds = S.generate13thRows.map(r => r.employeeId).filter(Boolean);
         if (employeeIds.length > 0) {
             const [lastYearRes, thisYearRes] = await Promise.all([
-                fetch(`/api/employee-profiles/13th-month-batch?employee_ids=${encodeURIComponent(employeeIds.join(','))}&year=${encodeURIComponent(lastYear)}`),
-                fetch(`/api/employee-profiles/13th-month-batch?employee_ids=${encodeURIComponent(employeeIds.join(','))}&year=${encodeURIComponent(currentYear)}`)
+                fetch(`/api/employee-profiles/13th-month-batch?employee_ids=${encodeURIComponent(employeeIds.join(','))}&year=${encodeURIComponent(lastYear)}`, { signal }),
+                fetch(`/api/employee-profiles/13th-month-batch?employee_ids=${encodeURIComponent(employeeIds.join(','))}&year=${encodeURIComponent(currentYear)}`, { signal })
             ]);
             if (lastYearRes.ok) {
                 const lastYearData = await lastYearRes.json();
@@ -197,13 +233,17 @@ const openGenerate13thModal = async () => {
 
         renderGenerate13thTable();
     } catch (err) {
+        if (err.name === 'AbortError') {
+            console.log('Fetch aborted: user navigated away');
+            return;
+        }
         console.error('Failed to load active employees:', err);
     } finally {
         if (S.generate13thLoading) S.generate13thLoading.style.display = 'none';
     }
 };
 
-const initializeModal = () => {
+var initializeModal = async () => {
     if (S.isModalInitialized) return;
     if (S.generate13thModal) return;
 
@@ -253,6 +293,8 @@ const initializeModal = () => {
     `;
     document.body.appendChild(S.generate13thModal);
 
+    await new Promise(r => setTimeout(r, 0));
+
     S.closeGenerate13thModal = document.getElementById('close-generate-13th-modal');
     S.generate13thTableBody = document.getElementById('generate-13th-table-body');
     S.generate13thLoading = document.getElementById('generate-13th-loading');
@@ -271,16 +313,10 @@ const initializeModal = () => {
         });
     }
 
-    if (S.printGenerate13thBtn) {
-        S.printGenerate13thBtn.addEventListener('click', () => {
-            openPrintPreviewModal();
-        });
-    }
-
     S.isModalInitialized = true;
 };
 
-const initializePrintPreviewModal = () => {
+var initializePrintPreviewModal = () => {
     if (S.isPrintPreviewInitialized) return;
     if (S.printPreviewModal) return;
 
@@ -370,7 +406,7 @@ const initializePrintPreviewModal = () => {
     S.isPrintPreviewInitialized = true;
 };
 
-const checkFinalSaveButton = () => {
+var checkFinalSaveButton = () => {
     if (S.printPreviewFinalSaveBtn && S.printedTabs) {
         const hasPrintedSummary = S.printedTabs.has('summary');
         const hasPrintedAcknowledgement = S.printedTabs.has('acknowledgement');
@@ -382,7 +418,7 @@ const checkFinalSaveButton = () => {
     }
 };
 
-const handleFinalSave = async () => {
+var handleFinalSave = async () => {
     if (!S.printPreviewFinalSaveBtn || S.printPreviewFinalSaveBtn.disabled) return;
     
     const currentYear = new Date().getFullYear();
@@ -406,10 +442,9 @@ const handleFinalSave = async () => {
             last_name: lastName,
             first_name: firstName,
             year: currentYear,
-            months_worked: 12,
             thirteenth_month: Number(row.amount) || 0,
             bonus: Number(row.thisYearBonus) || 0,
-            status: 'Processed',
+            status: 'Pending',
             payment_date: new Date().toISOString().split('T')[0],
             remarks: `13th Month Pay for ${currentYear}`,
             created_by: createdBy
@@ -444,9 +479,34 @@ const handleFinalSave = async () => {
         
         alert(`Successfully saved ${result.records.length} records (Batch: ${result.batch_id})`);
         S.printPreviewModal.style.display = 'none';
+        // Also close the Generate 13th Month modal
+        if (S.generate13thModal) {
+            S.generate13thModal.style.display = 'none';
+        }
         // Refresh transactions table
         if (typeof loadThirteenthMonthTransactions === 'function') {
             loadThirteenthMonthTransactions();
+        }
+        
+        // Create batch_payroll record
+        try {
+            const batchResponse = await fetch('/api/thirteenth-month-pay/create-batch-payroll', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    batch_id: result.batch_id,
+                    created_by: createdBy
+                })
+            });
+            
+            if (batchResponse.ok) {
+                const batchResult = await batchResponse.json();
+                console.log('Batch payroll created:', batchResult.batch_reference);
+            } else {
+                console.warn('Batch payroll creation failed:', await batchResponse.json());
+            }
+        } catch (batchError) {
+            console.warn('Batch payroll creation error:', batchError);
         }
     } catch (error) {
         alert(`Error saving: ${error.message}`);
@@ -456,7 +516,7 @@ const handleFinalSave = async () => {
     }
 };
 
-const renderPrintPreviewContent = () => {
+var renderPrintPreviewContent = () => {
     if (S.printPreviewActiveTab === 'summary') {
         S.printPreviewContent.innerHTML = buildPrintTableHTML();
     } else {
@@ -464,7 +524,7 @@ const renderPrintPreviewContent = () => {
     }
 };
 
-const buildAcknowledgementHTML = () => {
+var buildAcknowledgementHTML = () => {
     const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
     
     // Group employees into pages of 10 (2x5 grid: 2 cols x 5 rows)
@@ -551,7 +611,7 @@ const buildAcknowledgementHTML = () => {
     return html;
 };
 
-const buildPrintTableHTML = () => {
+var buildPrintTableHTML = () => {
     const currentYear = new Date().getFullYear();
     const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     
@@ -663,7 +723,7 @@ const buildPrintTableHTML = () => {
     return html;
 };
 
-const openPrintWindow = () => {
+var openPrintWindow = () => {
     const isAcknowledgement = S.printPreviewActiveTab === 'acknowledgement';
     const printHTML = isAcknowledgement ? buildAcknowledgementHTML() : buildPrintTableHTML();
     const pageSize = isAcknowledgement ? 'portrait' : 'A4 landscape';
@@ -761,7 +821,7 @@ const openPrintWindow = () => {
     };
 };
 
-const openPrintPreviewModal = async () => {
+var openPrintPreviewModal = async () => {
     initializePrintPreviewModal();
     
     if (!S.printPreviewModal || !S.printPreviewContent) return;
@@ -796,7 +856,8 @@ const openPrintPreviewModal = async () => {
     }
 };
 
-ModuleComponents['hr-13th-month'] = (container) => {
+ModuleComponents['hr-13th-month'] = async (container) => {
+    // Step 1: Render basic UI structure (yield to main thread)
     container.innerHTML = `
         <div class="header-actions">
             <h2>13th month Pay</h2>
@@ -834,6 +895,17 @@ ModuleComponents['hr-13th-month'] = (container) => {
                 </div>
             </div>
         </div>
+        <div id="month13-employee-search-card-placeholder"></div>
+        <div id="month13-transaction-card-placeholder"></div>
+    `;
+    
+    // Yield to main thread
+    await new Promise(r => setTimeout(r, 0));
+    
+    // Step 2: Render employee search card
+    const searchCardPlaceholder = document.getElementById('month13-employee-search-card-placeholder');
+    if (searchCardPlaceholder) {
+        searchCardPlaceholder.outerHTML = `
         <div class="card graph-placeholder month13-employee-search-card">
             <div class="card-header-row">
                 <h3>Employee 13th month Computation</h3>
@@ -874,13 +946,23 @@ ModuleComponents['hr-13th-month'] = (container) => {
                     </table>
                 </div>
             </div>
-        </div>
+        </div>`;
+    }
+    
+    // Yield to main thread
+    await new Promise(r => setTimeout(r, 0));
+    
+    // Step 3: Render transactions card
+    const transactionPlaceholder = document.getElementById('month13-transaction-card-placeholder');
+    if (transactionPlaceholder) {
+        transactionPlaceholder.outerHTML = `
         <div class="card graph-placeholder month13-transaction-card">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                <h3 style="margin: 0;">13th Month Pay Transactions</h3>
-                <button id="refresh-13th-transactions" class="btn-secondary" style="padding: 6px 12px; font-size: 12px;">Refresh</button>
+            <h3 style="margin: 0 0 12px 0;">13th Month Pay Transactions</h3>
+            <div style="margin-bottom: 12px;">
+                <button id="load-13th-transactions-btn" class="btn-secondary" style="padding: 8px 16px; font-size: 13px;">Load Transactions</button>
+                <span id="transactions-status" style="margin-left: 12px; font-size: 13px; color: #666;"></span>
             </div>
-            <div class="table-wrap">
+            <div class="table-wrap" id="transactions-table-wrap" style="display: none;">
                 <table class="data-table product-table" id="thirteenth-month-transactions-table">
                     <thead>
                         <tr>
@@ -895,19 +977,21 @@ ModuleComponents['hr-13th-month'] = (container) => {
                             <th style="text-align: center !important;">Bonus</th>
                             <th style="text-align: center !important;">Total</th>
                             <th style="text-align: center !important;">Status</th>
-                            <th style="text-align: center !important;">Action</th>
                         </tr>
                     </thead>
                     <tbody id="thirteenth-month-transactions-body">
-                        <tr><td colspan="12" style="text-align: center; padding: 20px; color: #999;">Loading transactions...</td></tr>
                     </tbody>
                 </table>
             </div>
-        </div>
-    `;
-
-    initializeModal();
-
+        </div>`;
+    }
+    
+    // Yield to main thread
+    await new Promise(r => setTimeout(r, 0));
+    
+    // Step 4: Initialize modals and event listeners
+    await initializeModal();
+    
     const process13thBtn = document.getElementById('generate-year-end-13th-btn');
     if (process13thBtn) {
         process13thBtn.addEventListener('click', () => {
@@ -925,6 +1009,37 @@ ModuleComponents['hr-13th-month'] = (container) => {
         yearPicker.value = new Date().getFullYear();
     }
 
+    // Lazy-load transactions when button clicked
+    const loadTransactionsBtn = document.getElementById('load-13th-transactions-btn');
+    const transactionsTableWrap = document.getElementById('transactions-table-wrap');
+    const transactionsStatus = document.getElementById('transactions-status');
+    let transactionsLoaded = false;
+
+    if (loadTransactionsBtn) {
+        loadTransactionsBtn.addEventListener('click', async () => {
+            if (transactionsLoaded) return;
+            
+            loadTransactionsBtn.disabled = true;
+            loadTransactionsBtn.textContent = 'Loading...';
+            transactionsStatus.textContent = 'Loading...';
+            
+            try {
+                await loadThirteenthMonthTransactions();
+                transactionsLoaded = true;
+                transactionsTableWrap.style.display = 'block';
+                loadTransactionsBtn.style.display = 'none';
+                transactionsStatus.textContent = 'Loaded';
+            } catch (err) {
+                console.error('Failed to load transactions:', err);
+                transactionsStatus.textContent = 'Error loading';
+                loadTransactionsBtn.disabled = false;
+                loadTransactionsBtn.textContent = 'Retry';
+            }
+        });
+    }
+
+    // Store cleanup reference
+    window.__hr13thCleanup = window.cleanup13thMonthModule;
     const renderMonth13Table = (monthlyData, total) => {
         const tbody = document.getElementById('month13-table-body');
         const tfoot = document.getElementById('month13-table-footer');
@@ -956,8 +1071,13 @@ ModuleComponents['hr-13th-month'] = (container) => {
             return;
         }
 
+        // Abort any previous request
+        S.abortController?.abort();
+        S.abortController = new AbortController();
+        const signal = S.abortController.signal;
+
         try {
-            const res = await fetch(`/api/employee-profiles/${encodeURIComponent(empId)}/13th-month?year=${encodeURIComponent(year)}`);
+            const res = await fetch(`/api/employee-profiles/${encodeURIComponent(empId)}/13th-month?year=${encodeURIComponent(year)}`, { signal });
             if (!res.ok) {
                 const err = await res.json().catch(() => ({}));
                 throw new Error(err.error || 'Failed to load 13th month data');
@@ -989,6 +1109,10 @@ ModuleComponents['hr-13th-month'] = (container) => {
             if (searchResults) searchResults.style.display = 'none';
             if (searchInput) searchInput.value = '';
         } catch (err) {
+            if (err.name === 'AbortError') {
+                console.log('Select employee fetch aborted');
+                return;
+            }
             console.error('Failed to load 13th month data:', err);
             alert(err.message || 'Failed to load 13th month data');
         }
@@ -1041,16 +1165,12 @@ ModuleComponents['hr-13th-month'] = (container) => {
         });
     }
 
-    // Load 13th month pay transactions from database
-    loadThirteenthMonthTransactions();
-};
-
     // Load 13th Month Pay Transactions from database
     async function loadThirteenthMonthTransactions() {
         const tbody = document.getElementById('thirteenth-month-transactions-body');
         if (!tbody) return;
         
-        tbody.innerHTML = '<tr><td colspan="12" style="text-align: center; padding: 20px; color: #999;">Loading transactions...</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="11" style="text-align: center; padding: 20px; color: #999;">Loading transactions...</td></tr>';
         
         try {
             const res = await fetch('/api/thirteenth-month-pay');
@@ -1058,7 +1178,7 @@ ModuleComponents['hr-13th-month'] = (container) => {
             const records = await res.json();
             
             if (!records || records.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="12" style="text-align: center; padding: 20px; color: #999;">No transactions found</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="11" style="text-align: center; padding: 20px; color: #999;">No transactions found</td></tr>';
                 return;
             }
             
@@ -1077,63 +1197,16 @@ ModuleComponents['hr-13th-month'] = (container) => {
                     <td style="text-align: center;">
                         <span class="status-badge status-${(record.status || '').toLowerCase()}">${record.status || 'Draft'}</span>
                     </td>
-                    <td style="text-align: center;">
-                        <div style="display: flex; justify-content: center; gap: 8px;">
-                            <button class="action-icon approve-btn" data-id="${record.id}" title="Approve" style="background: none; border: none; cursor: pointer; font-size: 18px; color: #22c55e;">👍</button>
-                            <button class="action-icon reject-btn" data-id="${record.id}" title="Reject" style="background: none; border: none; cursor: pointer; font-size: 18px; color: #ef4444;">👎</button>
-                        </div>
-                    </td>
                 </tr>
             `).join('');
             
-            // Add event listeners for action buttons
-            tbody.querySelectorAll('.approve-btn').forEach(btn => {
-                btn.addEventListener('click', (e) => {
-                    const id = e.currentTarget.getAttribute('data-id');
-                    updateTransactionStatus(id, 'Approved');
-                });
-            });
-            
-            tbody.querySelectorAll('.reject-btn').forEach(btn => {
-                btn.addEventListener('click', (e) => {
-                    const id = e.currentTarget.getAttribute('data-id');
-                    updateTransactionStatus(id, 'Rejected');
-                });
-            });
-            
         } catch (err) {
             console.error('Failed to load 13th month transactions:', err);
-            tbody.innerHTML = '<tr><td colspan="12" style="text-align: center; padding: 20px; color: #ef4444;">Error loading transactions</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="11" style="text-align: center; padding: 20px; color: #ef4444;">Error loading transactions</td></tr>';
         }
     }
 
-    // Refresh button
-    const refreshBtn = document.getElementById('refresh-13th-transactions');
-    if (refreshBtn) {
-        refreshBtn.addEventListener('click', loadThirteenthMonthTransactions);
-    }
-
-    // Initial load
-    loadThirteenthMonthTransactions();
-
-// Update transaction status (thumbs up/down)
-async function updateTransactionStatus(id, status) {
-    try {
-        const res = await fetch(`/api/thirteenth-month-pay/${id}/status`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status })
-        });
-        
-        if (!res.ok) throw new Error('Failed to update status');
-        
-        // Reload transactions
-        loadThirteenthMonthTransactions();
-    } catch (err) {
-        console.error('Failed to update status:', err);
-        alert('Failed to update status: ' + err.message);
-    }
-}
+};
 
 function initializeModule(contentArea) {
     const currentTab = window.__currentTabId || 'human-resources';
@@ -1142,7 +1215,16 @@ function initializeModule(contentArea) {
         console.error('[MODULE RUNTIME ERROR]: render is not a function for tab:', currentTab);
         return;
     }
-    render(contentArea);
+    const result = render(contentArea);
+    if (result && typeof result.then === 'function') {
+        result.catch(err => {
+            console.error('[MODULE RUNTIME ERROR]:', err);
+            if (contentArea) {
+                contentArea.innerHTML = '<div class="placeholder-content"><h2>Module Error</h2><p>Failed to load module. See console.</p></div>';
+            }
+        });
+    }
 }
 
-} // End of module load guard
+// End of module
+// (no load guard)

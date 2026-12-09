@@ -517,8 +517,21 @@ function loadModule(tabId) {
             (tabTitles[tabId] || 'Module') + '</h2><p>Loading module...</p></div>';
     }
 
+    // Cleanup previous 13th month module if leaving it
+    const previousTab = currentTab;
     window.__currentTabId = tabId;
     delete window.initializeModule;
+    
+    if (previousTab === 'hr-13th-month' && tabId !== 'hr-13th-month') {
+        if (typeof window.__hr13thCleanup === 'function') {
+            try {
+                window.__hr13thCleanup();
+            } catch (e) {
+                console.warn('13th month cleanup error:', e);
+            }
+            delete window.__hr13thCleanup;
+        }
+    }
 
     loadQueue.push({ tabId, path: scriptPath, loadId: moduleLoadId });
     drainQueue();
