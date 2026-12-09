@@ -956,14 +956,10 @@ ModuleComponents['hr-13th-month'] = async (container) => {
     const transactionPlaceholder = document.getElementById('month13-transaction-card-placeholder');
     if (transactionPlaceholder) {
         transactionPlaceholder.outerHTML = `
-        <div class="card graph-placeholder month13-transaction-card">
-            <h3 style="margin: 0 0 12px 0;">13th Month Pay Transactions</h3>
-            <div style="margin-bottom: 12px;">
-                <button id="load-13th-transactions-btn" class="btn-secondary" style="padding: 8px 16px; font-size: 13px;">Load Transactions</button>
-                <span id="transactions-status" style="margin-left: 12px; font-size: 13px; color: #666;"></span>
-            </div>
-            <div class="table-wrap" id="transactions-table-wrap" style="display: none;">
-                <table class="data-table product-table" id="thirteenth-month-transactions-table">
+            <div class="card graph-placeholder month13-transaction-card">
+                <h3 style="margin: 0 0 12px 0;">13th Month Pay Transactions</h3>
+                <div class="table-wrap" id="transactions-table-wrap">
+                    <table class="data-table product-table" id="thirteenth-month-transactions-table">
                     <thead>
                         <tr>
                             <th style="text-align: center !important;">Thirteenth Mo ID</th>
@@ -1009,33 +1005,13 @@ ModuleComponents['hr-13th-month'] = async (container) => {
         yearPicker.value = new Date().getFullYear();
     }
 
-    // Lazy-load transactions when button clicked
-    const loadTransactionsBtn = document.getElementById('load-13th-transactions-btn');
+    // Auto-load transactions on module open
     const transactionsTableWrap = document.getElementById('transactions-table-wrap');
-    const transactionsStatus = document.getElementById('transactions-status');
-    let transactionsLoaded = false;
-
-    if (loadTransactionsBtn) {
-        loadTransactionsBtn.addEventListener('click', async () => {
-            if (transactionsLoaded) return;
-            
-            loadTransactionsBtn.disabled = true;
-            loadTransactionsBtn.textContent = 'Loading...';
-            transactionsStatus.textContent = 'Loading...';
-            
-            try {
-                await loadThirteenthMonthTransactions();
-                transactionsLoaded = true;
-                transactionsTableWrap.style.display = 'block';
-                loadTransactionsBtn.style.display = 'none';
-                transactionsStatus.textContent = 'Loaded';
-            } catch (err) {
-                console.error('Failed to load transactions:', err);
-                transactionsStatus.textContent = 'Error loading';
-                loadTransactionsBtn.disabled = false;
-                loadTransactionsBtn.textContent = 'Retry';
-            }
-        });
+    try {
+        await loadThirteenthMonthTransactions();
+        if (transactionsTableWrap) transactionsTableWrap.style.display = 'block';
+    } catch (err) {
+        console.error('Failed to load transactions:', err);
     }
 
     // Store cleanup reference
