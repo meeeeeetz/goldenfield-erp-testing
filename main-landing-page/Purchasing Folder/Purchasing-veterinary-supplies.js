@@ -3101,7 +3101,8 @@ ModuleComponents['purchasing-veterinary-supplies'] = (container) => {
                             body: JSON.stringify({
                                 account_source: bankSource,
                                 cleared_date: today,
-                                status: 'Paid'
+                                status: 'Cleared',
+                                total_amount: item.total
                             })
                         });
                     } catch (expenseErr) {
