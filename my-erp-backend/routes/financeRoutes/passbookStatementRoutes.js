@@ -8,11 +8,15 @@ const controller = new PassbookStatementController(pool);
 
 const passbookPhotosDir = path.join(__dirname, '..', '..', 'passbook-photos');
 
-router.get('/photo', (req, res) => {
+router.get('/photo', async (req, res) => {
     try {
         const { bankCode, bookNo, pageNo } = req.query;
         if (!bankCode || !bookNo || !pageNo) {
             return res.status(400).json({ error: 'bankCode, bookNo and pageNo are required' });
+        }
+        const dbLink = await controller.getPhotoLink(bankCode, bookNo, pageNo);
+        if (dbLink && /^https?:\/\//i.test(dbLink)) {
+            return res.redirect(dbLink);
         }
         const sanitizedBankCode = String(bankCode).replace(/[^a-zA-Z0-9]/g, '');
         const sanitizedBookNo = String(bookNo).replace(/[^a-zA-Z0-9]/g, '');

@@ -81,6 +81,16 @@ router.post('/upload', upload.single('photo'), async (req, res) => {
             }
         }
 
+        let updatedRows = 0;
+        if (photoUrl && savedStatements.length === 0) {
+            const codeBookPage = `${bankCode} ${bookNo} ${pageNo}`.trim();
+            const updateResult = await pool.query(
+                `UPDATE passbook_statements SET link = $1 WHERE code_book_page = $2`,
+                [photoUrl, codeBookPage]
+            );
+            updatedRows = updateResult.rowCount;
+        }
+
         const response = {
             message: 'Passbook data saved successfully',
             bankCode: bankCode,
@@ -89,6 +99,7 @@ router.post('/upload', upload.single('photo'), async (req, res) => {
             lastBalance: lastBalance || '0.00',
             rowsCount: parsedRows.length,
             savedStatements: savedStatements.length,
+            updatedRows: updatedRows,
             photoUrl: photoUrl,
             savedAt: new Date().toISOString()
         };

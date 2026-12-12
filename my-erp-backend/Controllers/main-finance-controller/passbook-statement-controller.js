@@ -153,7 +153,7 @@ class PassbookStatementController {
     async getStatementsByCodeBookPage(bankCode, bookNo, pageNo) {
         const codeBookPage = `${bankCode} ${bookNo} ${pageNo}`.trim();
         const query = `
-            SELECT statement_id, date, debit, credit, balance
+            SELECT statement_id, date, debit, credit, balance, link
             FROM passbook_statements
             WHERE code_book_page = $1
             ORDER BY statement_id ASC
@@ -162,17 +162,43 @@ class PassbookStatementController {
         return result.rows;
     }
 
+    async getPhotoLink(bankCode, bookNo, pageNo) {
+        const codeBookPage = `${bankCode} ${bookNo} ${pageNo}`.trim();
+        const query = `
+            SELECT link FROM passbook_statements
+            WHERE code_book_page = $1 AND link IS NOT NULL AND link <> ''
+            ORDER BY statement_id DESC
+            LIMIT 1
+        `;
+        const result = await this.db.query(query, [codeBookPage]);
+        return result.rows.length > 0 ? result.rows[0].link : null;
+    }
+
+    async setPhotoLinkForPage(bankCode, bookNo, pageNo, link) {
+        const codeBookPage = `${bankCode} ${bookNo} ${pageNo}`.trim();
+        const query = `
+            UPDATE passbook_statements SET link = $1
+            WHERE code_book_page = $2
+            RETURNING statement_id
+        `;
+        const result = await this.db.query(query, [link, codeBookPage]);
+        return result.rowCount;
+    }
+
     async getPagesNeedingPhotos() {
         const query = `
-            SELECT DISTINCT code_book_page
+            SELECT code_book_page,
+                   BOOL_OR(link IS NOT NULL AND link <> '') AS has_link
             FROM passbook_statements
             WHERE code_book_page IS NOT NULL AND code_book_page <> ''
+            GROUP BY code_book_page
             ORDER BY code_book_page
         `;
         const result = await this.db.query(query);
         const photosDir = path.join(__dirname, '..', '..', 'passbook-photos');
         const needingPhotos = [];
         for (const row of result.rows) {
+            if (row.has_link) continue;
             const code = String(row.code_book_page).trim();
             const parts = code.split(/\s+/);
             const bankCode = parts[0] || '';
@@ -204,11 +230,12 @@ class PassbookStatementController {
             params.push(row.debit);
             params.push(row.credit);
             params.push(row.balance);
-            values.push(`($${base}, $${base + 1}, $${base + 2}, $${base + 3}, $${base + 4})`);
-            paramIndex = base + 4;
+            params.push(row.link || '');
+            values.push(`($${base}, $${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5})`);
+            paramIndex = base + 5;
         }
         const query = `
-            INSERT INTO passbook_statements (code_book_page, date, debit, credit, balance)
+            INSERT INTO passbook_statements (code_book_page, date, debit, credit, balance, link)
             VALUES ${values.join(', ')}
             RETURNING *
         `;

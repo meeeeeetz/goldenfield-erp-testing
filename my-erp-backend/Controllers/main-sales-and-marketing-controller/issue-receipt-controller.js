@@ -149,11 +149,13 @@ class ReceiptIssueController {
 
     async getAggregatedReceipts() {
         const query = `
-            SELECT 
+            SELECT
                 ri.si_number,
                 ri.date,
                 ri.customer,
                 COALESCE(SUM(ri.total), 0) as grand_total,
+                COALESCE(MAX(pay_agg.already_paid), 0) as already_paid,
+                GREATEST(COALESCE(SUM(ri.total), 0) - COALESCE(MAX(pay_agg.already_paid), 0), 0) as remaining_balance,
                 COALESCE(MAX(ris.status), 'Pending') as status,
                 COALESCE(BOOL_OR(ris.posted), true) as posted,
                 MIN(ri.created_at) as created_at,
@@ -161,6 +163,11 @@ class ReceiptIssueController {
                 MAX(u.first_name || ' ' || u.last_name) as created_by_name
             FROM receipt_issues ri
             LEFT JOIN receipt_issue_summaries ris ON ri.si_number = ris.si_number
+            LEFT JOIN (
+                SELECT receipt_si_number, SUM(allocated_amount) AS already_paid
+                FROM receipt_payment_allocations
+                GROUP BY receipt_si_number
+            ) pay_agg ON pay_agg.receipt_si_number = ri.si_number
             LEFT JOIN users u ON ris.created_by::text = u.id::text
             GROUP BY ri.si_number, ri.date, ri.customer
             ORDER BY ri.si_number
@@ -179,16 +186,448 @@ class ReceiptIssueController {
 
     async getPendingReceivables() {
         const query = `
-            SELECT sub.customer, SUM(sub.actual_total) as receivables
-            FROM (
-                SELECT si_number, date, customer, SUM(total) as actual_total
-                FROM receipt_issues
-                GROUP BY si_number, date, customer
-            ) sub
-            JOIN receipt_issue_summaries ris ON sub.si_number = ris.si_number
-            WHERE ris.status = 'Pending'
-            GROUP BY sub.customer
-            ORDER BY sub.customer
+            WITH receipt_totals AS (
+                SELECT sub.customer, SUM(GREATEST(sub.actual_total - COALESCE(pay_agg.already_paid, 0), 0)) as remaining
+                FROM (
+                    SELECT si_number, date, customer, SUM(total) as actual_total
+                    FROM receipt_issues
+                    GROUP BY si_number, date, customer
+                ) sub
+                JOIN receipt_issue_summaries ris ON sub.si_number = ris.si_number
+                LEFT JOIN (
+                    SELECT receipt_si_number, SUM(allocated_amount) AS already_paid
+                    FROM receipt_payment_allocations
+                    GROUP BY receipt_si_number
+                ) pay_agg ON pay_agg.receipt_si_number = sub.si_number
+                WHERE ris.status IN ('Pending', 'Partial')
+                GROUP BY sub.customer
+            ),
+            credit_totals AS (
+                SELECT customer, SUM(unapplied_amount) as credit
+                FROM receipt_payments
+                WHERE customer IS NOT NULL AND unapplied_amount > 0
+                GROUP BY customer
+            )
+            SELECT COALESCE(r.customer, c.customer) as customer,
+                   COALESCE(r.remaining, 0) - COALESCE(c.credit, 0) as receivables
+            FROM receipt_totals r
+            FULL OUTER JOIN credit_totals c ON c.customer = r.customer
+            ORDER BY customer
+        `;
+        const result = await this.db.query(query);
+        return result.rows;
+    }
+
+    async payReceipts(receiptsInput, paymentsInput, createdBy = null) {
+        const fail = (message, statusCode) => {
+            const err = new Error(message);
+            err.statusCode = statusCode;
+            return err;
+        };
+        const round2 = (n) => Math.round((parseFloat(n) || 0) * 100) / 100;
+
+        if (!Array.isArray(receiptsInput) || receiptsInput.length === 0) {
+            throw fail('Select at least one receipt to pay', 400);
+        }
+        if (!Array.isArray(paymentsInput)) {
+            throw fail('Payments must be an array', 400);
+        }
+
+        const siNumbers = [];
+        const seenSi = new Set();
+        receiptsInput.forEach(item => {
+            const siNumber = typeof item === 'string' ? item : (item && item.si_number);
+            if (siNumber && !seenSi.has(String(siNumber))) {
+                seenSi.add(String(siNumber));
+                siNumbers.push(String(siNumber));
+            }
+        });
+        if (siNumbers.length === 0) {
+            throw fail('Select at least one receipt to pay', 400);
+        }
+
+        const payments = paymentsInput.map((row, idx) => {
+            const paymentDate = row && row.payment_date ? String(row.payment_date).trim() : '';
+            const amount = round2(row && row.amount);
+            const recipientAccount = row && row.recipient_account ? String(row.recipient_account).trim() : '';
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(paymentDate) || isNaN(new Date(`${paymentDate}T00:00:00Z`).getTime())) {
+                throw fail(`Payment row ${idx + 1}: valid payment date is required`, 400);
+            }
+            if (!isFinite(amount) || amount <= 0) {
+                throw fail(`Payment row ${idx + 1}: amount must be greater than 0`, 400);
+            }
+            if (!recipientAccount) {
+                throw fail(`Payment row ${idx + 1}: recipient account is required`, 400);
+            }
+            return { payment_date: paymentDate, amount, recipient_account: recipientAccount };
+        });
+
+        const loanPayments = payments.filter(p => p.recipient_account.startsWith('LOAN:'));
+        if (loanPayments.length > 0 && payments.length !== 1) {
+            throw fail('Loan account payment must be the only payment row', 400);
+        }
+
+        const client = await this.db.connect();
+        try {
+            await client.query('BEGIN');
+
+            const locked = await client.query(
+                `SELECT si_number, date, customer, grand_total, status
+                 FROM receipt_issue_summaries
+                 WHERE si_number = ANY($1)
+                 FOR UPDATE`,
+                [siNumbers]
+            );
+            if (locked.rows.length !== siNumbers.length) {
+                const found = new Set(locked.rows.map(r => String(r.si_number)));
+                const missing = siNumbers.filter(si => !found.has(si));
+                throw fail(`Receipt not found: ${missing.join(', ')}`, 404);
+            }
+            locked.rows.sort((a, b) => {
+                const byDate = new Date(a.date) - new Date(b.date);
+                return byDate !== 0 ? byDate : String(a.si_number).localeCompare(String(b.si_number));
+            });
+            locked.rows.forEach(r => {
+                if (r.status !== 'Pending' && r.status !== 'Partial') {
+                    throw fail(`Receipt ${r.si_number} is ${r.status} and cannot be paid`, 409);
+                }
+            });
+
+            const batchCustomers = [...new Set(locked.rows.map(r => String(r.customer || '').trim()))];
+            if (batchCustomers.length !== 1) {
+                throw fail('One customer per payment batch: selected receipts must all belong to the same customer', 400);
+            }
+            const batchCustomer = batchCustomers[0];
+
+            const creditRes = await client.query(
+                `SELECT id, payment_date, amount, recipient_account, unapplied_amount
+                 FROM receipt_payments
+                 WHERE customer = $1 AND unapplied_amount > 0
+                 ORDER BY payment_date ASC, id ASC
+                 FOR UPDATE`,
+                [batchCustomer]
+            );
+            const creditRows = creditRes.rows.map(r => ({ ...r, unapplied_amount: round2(r.unapplied_amount) }));
+            const creditTotalAvailable = round2(creditRows.reduce((sum, r) => sum + r.unapplied_amount, 0));
+            if (payments.length === 0 && creditTotalAvailable <= 0) {
+                throw fail('Add at least one payment row or unapplied credit for this customer', 400);
+            }
+
+            let loanPaymentRow = null;
+            let loanAccountId = null;
+            if (loanPayments.length > 0) {
+                loanPaymentRow = payments[0];
+                loanAccountId = loanPaymentRow.recipient_account.slice('LOAN:'.length);
+                const loanRes = await client.query(
+                    `SELECT loan_account_id, status
+                     FROM loan_accounts
+                     WHERE loan_account_id = $1
+                     FOR UPDATE`,
+                    [loanAccountId]
+                );
+                if (loanRes.rows.length === 0) {
+                    throw fail(`Loan account not found: ${loanAccountId}`, 400);
+                }
+                if (loanRes.rows[0].status !== 'Active') {
+                    throw fail(`Loan account ${loanAccountId} is ${loanRes.rows[0].status} and cannot be used`, 400);
+                }
+            }
+
+            const candidateRes = await client.query(
+                `SELECT si_number, date, customer, grand_total, status
+                 FROM receipt_issue_summaries
+                 WHERE TRIM(customer) = $1
+                   AND status IN ('Pending', 'Partial')
+                   AND posted = TRUE
+                   AND grand_total > 0
+                   AND si_number <> ALL($2)
+                 ORDER BY date ASC, si_number ASC
+                 FOR UPDATE`,
+                [batchCustomer, siNumbers]
+            );
+
+            const allSiNumbers = [...siNumbers, ...candidateRes.rows.map(r => String(r.si_number))];
+
+            const allocRes = await client.query(
+                `SELECT receipt_si_number, COALESCE(SUM(allocated_amount), 0) AS already_paid
+                 FROM receipt_payment_allocations
+                 WHERE receipt_si_number = ANY($1)
+                 GROUP BY receipt_si_number`,
+                [allSiNumbers]
+            );
+            const alreadyPaidMap = {};
+            allocRes.rows.forEach(r => { alreadyPaidMap[r.receipt_si_number] = round2(r.already_paid); });
+
+            const buildReceiptInfo = (r) => {
+                const grandTotal = round2(r.grand_total);
+                const alreadyPaid = alreadyPaidMap[r.si_number] || 0;
+                const remainingBalance = Math.max(round2(grandTotal - alreadyPaid), 0);
+                return {
+                    si_number: r.si_number,
+                    date: r.date,
+                    customer: r.customer,
+                    grand_total: grandTotal,
+                    status: r.status,
+                    already_paid: alreadyPaid,
+                    remaining_balance: remainingBalance,
+                    allocated_new: 0,
+                    allocated_credit: 0,
+                    new_allocated_remaining: remainingBalance
+                };
+            };
+
+            const receiptsInfo = locked.rows.map(buildReceiptInfo);
+            const sweepCandidates = candidateRes.rows.map(buildReceiptInfo);
+
+            const totalRemaining = round2(receiptsInfo.reduce((sum, r) => sum + r.remaining_balance, 0));
+            const totalPayments = round2(payments.reduce((sum, p) => sum + p.amount, 0));
+
+            const paymentRows = [];
+            for (const p of payments) {
+                const inserted = await client.query(
+                    `INSERT INTO receipt_payments (payment_date, amount, recipient_account, customer, discrepancy_amount)
+                     VALUES ($1, $2, $3, $4, 0)
+                     RETURNING id`,
+                    [p.payment_date, p.amount, p.recipient_account, batchCustomer]
+                );
+                paymentRows.push({ ...p, id: inserted.rows[0].id, remaining: p.amount });
+            }
+
+            const creditsAppliedMap = {};
+            let creditUsedTotal = 0;
+
+            const allocateFromNewPayments = async (list) => {
+                let payIdx = 0;
+                for (const receipt of list) {
+                    let needed = receipt.new_allocated_remaining;
+                    while (needed > 0) {
+                        while (payIdx < paymentRows.length && paymentRows[payIdx].remaining <= 0) payIdx++;
+                        if (payIdx >= paymentRows.length) break;
+                        const pay = paymentRows[payIdx];
+                        const allocated = round2(Math.min(pay.remaining, needed));
+                        await client.query(
+                            `INSERT INTO receipt_payment_allocations (payment_id, receipt_si_number, allocated_amount)
+                             VALUES ($1, $2, $3)`,
+                            [pay.id, receipt.si_number, allocated]
+                        );
+                        pay.remaining = round2(pay.remaining - allocated);
+                        needed = round2(needed - allocated);
+                        receipt.allocated_new = round2(receipt.allocated_new + allocated);
+                        if (pay.remaining <= 0) payIdx++;
+                    }
+                    receipt.new_allocated_remaining = needed;
+                }
+            };
+
+            const allocateFromCredit = async (list) => {
+                let creditIdx = 0;
+                for (const receipt of list) {
+                    let needed = receipt.new_allocated_remaining;
+                    while (needed > 0) {
+                        while (creditIdx < creditRows.length && creditRows[creditIdx].unapplied_amount <= 0) creditIdx++;
+                        if (creditIdx >= creditRows.length) break;
+                        const credit = creditRows[creditIdx];
+                        const allocated = round2(Math.min(credit.unapplied_amount, needed));
+                        await client.query(
+                            `INSERT INTO receipt_payment_allocations (payment_id, receipt_si_number, allocated_amount)
+                             VALUES ($1, $2, $3)`,
+                            [credit.id, receipt.si_number, allocated]
+                        );
+                        credit.unapplied_amount = round2(credit.unapplied_amount - allocated);
+                        await client.query(
+                            'UPDATE receipt_payments SET unapplied_amount = $1 WHERE id = $2',
+                            [credit.unapplied_amount, credit.id]
+                        );
+                        if (!creditsAppliedMap[credit.id]) {
+                            creditsAppliedMap[credit.id] = {
+                                payment_id: credit.id,
+                                payment_date: credit.payment_date,
+                                recipient_account: credit.recipient_account,
+                                customer: batchCustomer,
+                                amount: 0
+                            };
+                        }
+                        creditsAppliedMap[credit.id].amount = round2(creditsAppliedMap[credit.id].amount + allocated);
+                        creditUsedTotal = round2(creditUsedTotal + allocated);
+                        needed = round2(needed - allocated);
+                        receipt.allocated_credit = round2(receipt.allocated_credit + allocated);
+                        if (credit.unapplied_amount <= 0) creditIdx++;
+                    }
+                    receipt.new_allocated_remaining = needed;
+                }
+            };
+
+            await allocateFromNewPayments(receiptsInfo);
+            await allocateFromCredit(receiptsInfo);
+
+            const sweepCandidatesWithBalance = sweepCandidates.filter(r => r.remaining_balance > 0);
+            const totalSweptRemaining = round2(sweepCandidatesWithBalance.reduce((sum, r) => sum + r.remaining_balance, 0));
+
+            await allocateFromNewPayments(sweepCandidatesWithBalance);
+            await allocateFromCredit(sweepCandidatesWithBalance);
+
+            const sweptTouched = sweepCandidatesWithBalance.filter(r => round2(r.allocated_new + r.allocated_credit) > 0);
+            const sweptFromPayments = round2(sweptTouched.reduce((sum, r) => sum + r.allocated_new, 0));
+            const sweptFromUnapplied = round2(sweptTouched.reduce((sum, r) => sum + r.allocated_credit, 0));
+            const sweptAmount = round2(sweptFromPayments + sweptFromUnapplied);
+
+            const discrepancyAmount = round2(totalPayments + creditUsedTotal - totalRemaining - sweptAmount);
+
+            const buildUpdatedReceipt = async (receipt) => {
+                const allocatedNow = round2(receipt.allocated_new + receipt.allocated_credit);
+                const totalPaid = round2(receipt.already_paid + allocatedNow);
+                let newStatus = receipt.status;
+                if (allocatedNow > 0) {
+                    if (totalPaid >= receipt.grand_total) newStatus = 'Paid';
+                    else if (totalPaid > 0) newStatus = 'Partial';
+                    await client.query(
+                        'UPDATE receipt_issue_summaries SET status = $1 WHERE si_number = $2',
+                        [newStatus, receipt.si_number]
+                    );
+                }
+                return {
+                    si_number: receipt.si_number,
+                    customer: receipt.customer,
+                    grand_total: receipt.grand_total,
+                    already_paid: totalPaid,
+                    remaining_balance: Math.max(round2(receipt.grand_total - totalPaid), 0),
+                    status: newStatus,
+                    allocated_amount: allocatedNow,
+                    allocated_from_payments: receipt.allocated_new,
+                    allocated_from_unapplied: receipt.allocated_credit
+                };
+            };
+
+            const updatedReceipts = [];
+            for (const receipt of receiptsInfo) {
+                updatedReceipts.push(await buildUpdatedReceipt(receipt));
+            }
+
+            const sweptReceipts = [];
+            for (const receipt of sweptTouched) {
+                sweptReceipts.push(await buildUpdatedReceipt(receipt));
+            }
+
+            let loanTransactionCreated = null;
+            if (loanPaymentRow) {
+                await client.query('SELECT pg_advisory_xact_lock(918273645)');
+                const loanSourceReceipts = [
+                    ...receiptsInfo,
+                    ...sweptTouched.filter(r => r.allocated_new > 0)
+                ].sort((a, b) => {
+                    const byDate = new Date(a.date) - new Date(b.date);
+                    return byDate !== 0 ? byDate : String(a.si_number).localeCompare(String(b.si_number));
+                });
+                const sourceId = loanSourceReceipts.map(r => r.si_number).join(', ');
+                if (sourceId.length > 500) {
+                    throw fail('Source ID exceeds maximum length for loan transaction', 400);
+                }
+                const nextIdRes = await client.query(
+                    `SELECT MAX(CAST(SUBSTRING(loan_transaction_id FROM '\\d+') AS INTEGER)) as max_num
+                     FROM loan_transactions
+                     WHERE loan_transaction_id LIKE 'LoApID%'`
+                );
+                const nextNum = (parseInt(nextIdRes.rows[0]?.max_num) || 0) + 1;
+                const loanTransactionId = `LoApID${nextNum}`;
+                const insertedLoan = await client.query(
+                    `INSERT INTO loan_transactions
+                     (loan_transaction_id, source_id, date, loan_account_id, borrow_amount, payment_interest_amount, payment_principal_amount, source_account, check_number, created_by)
+                     VALUES ($1, $2, $3, $4, 0, 0, $5, NULL, NULL, $6)
+                     RETURNING loan_transaction_id`,
+                    [loanTransactionId, sourceId, loanPaymentRow.payment_date, loanAccountId, loanPaymentRow.amount, createdBy || null]
+                );
+                const balRes = await client.query(
+                    `SELECT COALESCE(SUM(borrow_amount), 0) - COALESCE(SUM(payment_principal_amount), 0) AS balance
+                     FROM loan_transactions
+                     WHERE loan_account_id = $1`,
+                    [loanAccountId]
+                );
+                loanTransactionCreated = {
+                    loan_transaction_id: insertedLoan.rows[0].loan_transaction_id,
+                    loan_account_id: loanAccountId,
+                    source_id: sourceId,
+                    date: loanPaymentRow.payment_date,
+                    payment_principal_amount: round2(loanPaymentRow.amount),
+                    remaining_balance_after: round2(balRes.rows[0].balance)
+                };
+            }
+
+            const totalUnapplied = round2(paymentRows.reduce((sum, p) => sum + p.remaining, 0));
+            const lastPayment = paymentRows.length ? paymentRows[paymentRows.length - 1] : null;
+            if (lastPayment) {
+                await client.query(
+                    'UPDATE receipt_payments SET unapplied_amount = $1, discrepancy_amount = $2 WHERE id = $3',
+                    [totalUnapplied, discrepancyAmount, lastPayment.id]
+                );
+            }
+
+            await client.query('COMMIT');
+
+            return {
+                customer: batchCustomer,
+                payments: paymentRows.map(p => ({
+                    id: p.id,
+                    payment_date: p.payment_date,
+                    amount: p.amount,
+                    recipient_account: p.recipient_account,
+                    allocated_amount: round2(p.amount - p.remaining),
+                    unapplied_amount: lastPayment && p.id === lastPayment.id ? totalUnapplied : 0,
+                    discrepancy_amount: lastPayment && p.id === lastPayment.id ? discrepancyAmount : 0
+                })),
+                receipts: updatedReceipts,
+                swept_receipts: sweptReceipts,
+                swept_amount: sweptAmount,
+                swept_from_payments: sweptFromPayments,
+                swept_from_unapplied: sweptFromUnapplied,
+                total_swept_remaining: totalSweptRemaining,
+                loan_transactions_created: loanTransactionCreated ? [loanTransactionCreated] : [],
+                credits_applied: Object.values(creditsAppliedMap),
+                unapplied_credit_used: creditUsedTotal,
+                unapplied_credit_available: creditTotalAvailable,
+                total_remaining: totalRemaining,
+                total_payments: totalPayments,
+                discrepancy_amount: discrepancyAmount,
+                unapplied_amount: totalUnapplied
+            };
+        } catch (error) {
+            await client.query('ROLLBACK');
+            throw error;
+        } finally {
+            client.release();
+        }
+    }
+
+    async getUnappliedPayments(customer) {
+        if (!customer || !String(customer).trim()) {
+            const err = new Error('Customer is required');
+            err.statusCode = 400;
+            throw err;
+        }
+        const query = `
+            SELECT id, payment_date, amount, recipient_account, unapplied_amount, customer
+            FROM receipt_payments
+            WHERE customer = $1 AND unapplied_amount > 0
+            ORDER BY payment_date ASC, id ASC
+        `;
+        const result = await this.db.query(query, [String(customer).trim()]);
+        return result.rows;
+    }
+
+    async getReceiptPayments() {
+        const query = `
+            SELECT id, payment_date, customer, amount, recipient_account, unapplied_amount, discrepancy_amount
+            FROM receipt_payments
+            ORDER BY payment_date DESC, id DESC
+        `;
+        const result = await this.db.query(query);
+        return result.rows;
+    }
+
+    async getReceiptPaymentAllocations() {
+        const query = `
+            SELECT payment_id, receipt_si_number, allocated_amount
+            FROM receipt_payment_allocations
+            ORDER BY id DESC
         `;
         const result = await this.db.query(query);
         return result.rows;
@@ -692,11 +1131,15 @@ class ReceiptIssueController {
             INSERT INTO receipt_issue_summaries (si_number, date, customer, grand_total, status, posted, created_by)
             VALUES ($1, $2, $3, $4, $5, $6, $7)
             ON CONFLICT (si_number)
-            DO UPDATE SET 
+            DO UPDATE SET
                 grand_total = EXCLUDED.grand_total,
                 date = EXCLUDED.date,
                 customer = EXCLUDED.customer,
-                status = EXCLUDED.status,
+                status = CASE
+                    WHEN receipt_issue_summaries.status IN ('Paid', 'Partial') AND EXCLUDED.status = 'Pending'
+                    THEN receipt_issue_summaries.status
+                    ELSE EXCLUDED.status
+                END,
                 posted = EXCLUDED.posted,
                 created_by = COALESCE(EXCLUDED.created_by, receipt_issue_summaries.created_by)
             RETURNING *

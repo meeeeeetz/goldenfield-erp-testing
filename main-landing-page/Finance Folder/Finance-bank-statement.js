@@ -303,7 +303,7 @@ function initializeModule(contentArea) {
             return;
         }
         const url = `/api/passbook-statements/photo?bankCode=${encodeURIComponent(bankCode)}&bookNo=${encodeURIComponent(bookNo)}&pageNo=${encodeURIComponent(pageNo)}`;
-        imageBox.innerHTML = `<img src="${url}" alt="Passbook" style="max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px;">`;
+        imageBox.innerHTML = `<img src="${url}" alt="Passbook" style="max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px;" onerror="this.parentElement.innerHTML='No photo uploaded yet for this page';">`;
     }
 
     async function loadPassbookDetails(explicitBankCode, explicitBookNo, explicitPageNo) {
@@ -897,6 +897,10 @@ if (saveReconcileBtn) saveReconcileBtn.addEventListener('click', () => { if (rec
                 const data = await res.json();
                 alert('Passbook saved successfully!');
                 console.log('Saved:', data);
+                loadBankAccounts();
+                loadPagesNeedingPhotos();
+                loadPassbookImage(bankCode, bookNo, pageNo);
+                loadPassbookDetails(bankCode, bookNo, pageNo);
             } catch (err) {
                 console.error('Failed to save passbook:', err);
                 alert('Error saving passbook: ' + err.message);
@@ -1011,6 +1015,7 @@ if (saveReconcileBtn) saveReconcileBtn.addEventListener('click', () => { if (rec
                 alert('Photo saved successfully!');
                 uploadPhotoModal.style.display = 'none';
                 loadPagesNeedingPhotos();
+                loadPassbookImage(bankCode, bookNo, pageNo);
             } catch (err) {
                 console.error('Failed to save photo:', err);
                 alert('Error saving photo: ' + err.message);

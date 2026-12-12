@@ -7,6 +7,10 @@ var tempReceiptData = null;
 var receiptSortColumn = 'si_number';
 var receiptSortDirection = 'desc';
 var receiptSearchQuery = '';
+var receiptPaymentsData = [];
+var receiptPaymentsSearchQuery = '';
+var receiptPaymentsSortColumn = '';
+var receiptPaymentsSortDirection = 1;
 
 function formatDateForDisplay(dateStr) {
     if (!dateStr) return '';
@@ -136,6 +140,10 @@ ModuleComponents['sales-receipt-issuance'] = (container) => {
                     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                     <span class="btn-label">Issue Receipt</span>
                 </button>
+                <button id="pay-receipts-btn" class="btn-icon-circle" style="background-color: #EAD355; color: #1a1f2e;">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    <span class="btn-label">Pay Receipts</span>
+                </button>
                 <button id="upload-db-btn" class="btn-icon-circle btn-upload-db" style="background-color: #D8A309; color: #fff;">
                     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
                     <span class="btn-label">Upload Receipts Database</span>
@@ -227,7 +235,7 @@ ModuleComponents['sales-receipt-issuance'] = (container) => {
                                     <th>Status</th>
                                     <th>Created By</th>
                                     <th>PDF</th>
-                                    <th id="receipt-void-header">Void</th>
+                                    <th id="receipt-void-header">Action</th>
                                 </tr>
                             </thead>
                             <tbody id="receipt-transactions-body">
@@ -239,6 +247,55 @@ ModuleComponents['sales-receipt-issuance'] = (container) => {
                         <button class="page-btn" id="receipt-prev-btn">&laquo; Prev</button>
                         <button class="page-btn active" id="receipt-page-1">1</button>
                         <button class="page-btn" id="receipt-next-btn">Next &raquo;</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ROW 3: Receipt Payments -->
+            <div class="transactions-row">
+                <div class="card shipping-box receipt-payments-box" style="margin-top: 16px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%;">
+                        <h3 style="margin: 0;">Receipt Payments</h3>
+                        <input type="text" id="receipt-payments-search" placeholder="Search Customer, Recipient Account, ID..." style="margin-left: auto; padding: 8px 12px; border: 1px solid #D6D6D6; border-radius: 6px; font-size: 14px; width: 260px; box-sizing: border-box;">
+                    </div>
+                    <div class="table-wrap" style="max-height: 320px; overflow-y: auto;">
+                        <table class="data-table product-table">
+                            <thead>
+                                <tr>
+                                    <th class="sortable" data-sort="id">ID <span class="sort-arrow">&#8645;</span></th>
+                                    <th class="sortable" data-sort="payment_date">Payment Date <span class="sort-arrow">&#8645;</span></th>
+                                    <th>Customer</th>
+                                    <th class="sortable" data-sort="amount">Amount <span class="sort-arrow">&#8645;</span></th>
+                                    <th>Recipient Account</th>
+                                    <th>Unapplied Amount</th>
+                                    <th>Discrepancy Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody id="receipt-payments-body">
+                                <tr><td colspan="7">Loading...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ROW 4: Receipt Payment Allocation -->
+            <div class="transactions-row">
+                <div class="card shipping-box receipt-payment-allocations-box" style="margin-top: 16px;">
+                    <h3>Receipt Payment Allocation</h3>
+                    <div class="table-wrap" style="max-height: 320px; overflow-y: auto;">
+                        <table class="data-table product-table">
+                            <thead>
+                                <tr>
+                                    <th>Payment ID</th>
+                                    <th>Receipt SI Number</th>
+                                    <th>Allocated Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody id="receipt-payment-allocations-body">
+                                <tr><td colspan="3">Loading...</td></tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </div>
@@ -316,6 +373,60 @@ ModuleComponents['sales-receipt-issuance'] = (container) => {
                 </div>
             </div>
 
+<div id="pay-modal" class="modal" style="display:none;">
+                <div class="modal-content egg-products-modal" style="padding: 20px; box-sizing: border-box; overflow: auto; max-height: 90vh; width: 90%; max-width: 900px;">
+                    <div class="modal-header-row">
+                        <h3>Pay Receipt</h3>
+                        <button class="modal-close-btn" id="close-pay-modal">&times;</button>
+                    </div>
+                    <div class="receipt-form">
+                        <div id="pay-add-si-wrap" style="display:flex; flex-direction:column; gap:4px;">
+                            <label id="pay-add-si-label" style="font-size:13px; font-weight:600; color:#1a1f2e;">Add another SI</label>
+                            <div style="position:relative;">
+                                <input type="text" id="pay-add-si-search" class="modal-select" placeholder="Search Pending/Partial SI # or Customer..." autocomplete="off">
+                                <div id="pay-add-si-results" style="position:absolute; top:100%; left:0; right:0; background:#fff; border:1px solid #e2e8f0; border-radius:6px; max-height:220px; overflow-y:auto; z-index:20; display:none; box-shadow:0 4px 6px rgba(0,0,0,0.1);"></div>
+                            </div>
+                        </div>
+                        <div id="pay-si-lines" style="display:flex; flex-direction:column; gap:12px;"></div>
+                        <div class="receipt-footer">
+                            <label>Total Amount:</label>
+                            <input type="text" id="pay-total-amount" readonly value="0.00" style="padding: 6px 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 13px; background: #f5f5f5;">
+                        </div>
+                        <div id="pay-unapplied-note" style="display:none; font-size:13px; color:#1a1f2e; background:#e6f4ea; border:1px solid #28a745; border-radius:6px; padding:8px 10px;"></div>
+                        <div class="table-wrap">
+                            <table class="data-table product-table">
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Amount</th>
+                                        <th>Recipient</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="pay-items-body">
+                                    <tr>
+                                        <td><input type="date" class="pay-date"></td>
+<td><input type="text" class="pay-amount" value=""></td>
+<td><select class="pay-bank modal-select" style="min-width: 220px;"><option value="">-- Select Bank --</option></select></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <button class="btn-secondary" type="button" id="pay-add-row-btn" style="margin-top: 8px;">+</button>
+                        <div class="receipt-footer">
+                            <label>Grand Total:</label>
+                            <input type="text" id="pay-grand-total" readonly value="0.00" style="padding: 6px 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 13px; background: #f5f5f5;">
+                        </div>
+                        <div class="receipt-footer">
+                            <label>Payment Discrepancy:</label>
+                            <input type="text" id="pay-discrepancy" readonly value="0.00" style="padding: 6px 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 13px; background: #f5f5f5; color: #000;">
+                        </div>
+                        <div class="modal-tab-actions">
+                            <button class="btn-primary" id="save-pay-btn">Save</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
             <div id="upload-modal" class="modal upload-modal" style="display:none;">
                 <div class="modal-content upload-modal-content">
                     <div class="modal-header-row">
@@ -352,6 +463,411 @@ var API_BASE_PRODUCTS = '/api/products';
 function getReceiptAuthHeaders() {
     const token = localStorage.getItem('goldenfield_auth_token');
     return token ? { 'Authorization': `Bearer ${token}` } : {};
+}
+
+var payBankOptionsCache = null;
+var payBankOptionsPromise = null;
+var payUnappliedCache = { customer: '', rows: [], total: 0 };
+var payUnappliedCreditAppliedPreview = 0;
+
+function maskPayAccountNumber(accountNumber) {
+    if (!accountNumber || String(accountNumber).length < 6) return accountNumber || '';
+    const num = String(accountNumber);
+    const first2 = num.slice(0, 2);
+    const last3 = num.slice(-3);
+    const stars = '*'.repeat(num.length - 5);
+    return `${first2}${stars}${last3}`;
+}
+
+function buildPayBankSelectOptions(select) {
+    if (!select) return;
+    const currentValue = select.value;
+    select.innerHTML = '<option value="">-- Select Bank --</option>';
+    (payBankOptionsCache || []).forEach(item => {
+        const option = document.createElement('option');
+        option.value = item.value;
+        option.textContent = item.text;
+        if (item.disabled) option.disabled = true;
+        if (item.loanAccountId) option.dataset.loanAccountId = item.loanAccountId;
+        select.appendChild(option);
+    });
+    if (currentValue) select.value = currentValue;
+}
+
+function populatePayBankSelects() {
+    document.querySelectorAll('.pay-bank').forEach(buildPayBankSelectOptions);
+}
+
+function getPaySweepPreview(payableTotal, paymentsTotal, creditTotal, creditAppliedSelected) {
+    const empty = { sweptAmount: 0, sweptFromPayments: 0, sweptFromCredit: 0, receipts: [], totalSweptRemaining: 0 };
+    const customer = getPayBatchCustomer();
+    if (!customer || payableTotal <= 0) return empty;
+    const selected = getPaySiNumbersInModal();
+    const round2 = (n) => Math.round((parseFloat(n) || 0) * 100) / 100;
+    let fundsNew = round2(Math.max(paymentsTotal - payableTotal, 0));
+    let fundsCredit = round2(Math.max((creditTotal || 0) - (creditAppliedSelected || 0), 0));
+    if (fundsNew <= 0 && fundsCredit <= 0) return empty;
+    const candidates = (Array.isArray(receiptTransactionsData) ? receiptTransactionsData : [])
+        .filter(r => isPayableSiReceipt(r)
+            && String(r.customer || '').trim() === customer
+            && !selected.has(String(r.si_number))
+            && r.posted !== false && r.posted !== 'false'
+            && getReceiptRemainingBalance(r) > 0)
+        .sort((a, b) => {
+            const byDate = new Date(a.date) - new Date(b.date);
+            return byDate !== 0 ? byDate : String(a.si_number).localeCompare(String(b.si_number));
+        });
+    const result = { ...empty, receipts: [] };
+    candidates.forEach(r => {
+        let needed = round2(getReceiptRemainingBalance(r));
+        result.totalSweptRemaining = round2(result.totalSweptRemaining + needed);
+        const fromNew = round2(Math.min(fundsNew, needed));
+        fundsNew = round2(fundsNew - fromNew);
+        needed = round2(needed - fromNew);
+        const fromCredit = round2(Math.min(fundsCredit, needed));
+        fundsCredit = round2(fundsCredit - fromCredit);
+        needed = round2(needed - fromCredit);
+        const amount = round2(fromNew + fromCredit);
+        if (amount > 0) {
+            result.receipts.push({ si_number: r.si_number, amount, fromPayments: fromNew, fromCredit });
+            result.sweptFromPayments = round2(result.sweptFromPayments + fromNew);
+            result.sweptFromCredit = round2(result.sweptFromCredit + fromCredit);
+            result.sweptAmount = round2(result.sweptAmount + amount);
+        }
+    });
+    return result;
+}
+
+function updatePayTotals() {
+    let total = 0;
+    document.querySelectorAll('.pay-amount').forEach(inp => {
+        total += parseFloat(String(inp.value || '').replace(/,/g, '')) || 0;
+    });
+    const gt = document.getElementById('pay-grand-total');
+    if (gt) gt.value = total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    let addedSiTotal = 0;
+    document.querySelectorAll('.pay-si-amount').forEach(inp => {
+        addedSiTotal += parseFloat(String(inp.value || '').replace(/,/g, '')) || 0;
+    });
+    const payableTotal = addedSiTotal;
+    const totalAmtEl = document.getElementById('pay-total-amount');
+    if (totalAmtEl) totalAmtEl.value = payableTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    const fmtPayAmount = (val) => parseFloat(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const creditTotal = payUnappliedCache.total || 0;
+    const shortfall = Math.max(payableTotal - total, 0);
+    const creditApplied = Math.round(Math.min(creditTotal, shortfall) * 100) / 100;
+    payUnappliedCreditAppliedPreview = creditApplied;
+
+    const sweepPreview = getPaySweepPreview(payableTotal, total, creditTotal, creditApplied);
+
+    const noteEl = document.getElementById('pay-unapplied-note');
+    if (noteEl) {
+        const noteParts = [];
+        if (payableTotal > 0 && creditTotal > 0) {
+            if (creditApplied > 0) {
+                let remainingToShow = creditApplied;
+                const usedIds = [];
+                (payUnappliedCache.rows || []).forEach(row => {
+                    if (remainingToShow <= 0) return;
+                    const take = Math.min(parseFloat(row.unapplied_amount) || 0, remainingToShow);
+                    if (take > 0) {
+                        usedIds.push(row.id);
+                        remainingToShow = Math.round((remainingToShow - take) * 100) / 100;
+                    }
+                });
+                noteParts.push(`Note: ${fmtPayAmount(creditApplied)} unapplied credit (Payment ID(s): ${usedIds.join(', ')}) will be automatically applied.`);
+            } else if (sweepPreview.sweptFromCredit <= 0) {
+                const allIds = (payUnappliedCache.rows || []).map(row => row.id).join(', ');
+                noteParts.push(`Note: ${fmtPayAmount(creditTotal)} unapplied credit (Payment ID(s): ${allIds}) is available — not needed for this payment.`);
+            }
+        }
+        if (sweepPreview.sweptAmount > 0) {
+            const siList = sweepPreview.receipts.slice(0, 6).map(r => r.si_number).join(', ');
+            const moreText = sweepPreview.receipts.length > 6 ? ` and ${sweepPreview.receipts.length - 6} more` : '';
+            noteParts.push(`Note: ${fmtPayAmount(sweepPreview.sweptAmount)} excess will be automatically applied to oldest unpaid SI(s): ${siList}${moreText}.`);
+        }
+        if (noteParts.length > 0) {
+            noteEl.textContent = noteParts.join(' ');
+            noteEl.style.display = 'block';
+        } else {
+            noteEl.style.display = 'none';
+        }
+    }
+
+    let discrepancy = Math.round((total + creditApplied + sweepPreview.sweptFromCredit - payableTotal - sweepPreview.sweptAmount) * 100) / 100;
+    if (discrepancy === 0) discrepancy = 0;
+
+    const discEl = document.getElementById('pay-discrepancy');
+    if (discEl) {
+        discEl.value = (discrepancy > 0 ? '+' : '') + discrepancy.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const isBalanced = discrepancy === 0;
+        discEl.style.color = isBalanced ? '#28a745' : '#dc3545';
+        discEl.style.borderColor = isBalanced ? '#28a745' : '#dc3545';
+        discEl.style.background = isBalanced ? '#e6f4ea' : '#fde8e9';
+        discEl.style.fontWeight = '700';
+    }
+    return discrepancy;
+}
+
+function syncPayLoanRowRestriction() {
+    const rows = Array.from(document.querySelectorAll('#pay-items-body tr'));
+    const addBtn = document.getElementById('pay-add-row-btn');
+    const loanSelects = rows
+        .map(r => r.querySelector('.pay-bank'))
+        .filter(Boolean)
+        .filter(s => String(s.value || '').startsWith('LOAN:'));
+    if (loanSelects.length > 0 && rows.length > 1) {
+        loanSelects.forEach(s => { s.value = ''; });
+        alert('Loan account can only be used as the only payment row. Remove the extra payment rows first.');
+    }
+    const hasLoan = loanSelects.some(s => String(s.value || '').startsWith('LOAN:'));
+    if (addBtn) {
+        addBtn.disabled = hasLoan;
+        addBtn.title = hasLoan ? 'Loan payment must be the only payment row' : '';
+    }
+}
+
+function getPaySiNumbersInModal() {
+    const siNumbers = new Set();
+    document.querySelectorAll('.pay-si-sino').forEach(inp => {
+        if (inp.value) siNumbers.add(String(inp.value));
+    });
+    return siNumbers;
+}
+
+function getPayBatchCustomer() {
+    const el = document.querySelector('.pay-si-customer');
+    return el ? String(el.value || '').trim() : '';
+}
+
+async function refreshPayUnapplied() {
+    const customer = getPayBatchCustomer();
+    const labelEl = document.getElementById('pay-add-si-label');
+    if (labelEl) labelEl.textContent = customer ? `Add another SI (${customer})` : 'Add another SI';
+    if (!customer) {
+        payUnappliedCache = { customer: '', rows: [], total: 0 };
+        updatePayTotals();
+        return;
+    }
+    if (payUnappliedCache.customer === customer) {
+        updatePayTotals();
+        return;
+    }
+    try {
+        const res = await fetch(`${API_BASE_RECEIPTS}/unapplied?customer=${encodeURIComponent(customer)}`, { headers: getReceiptAuthHeaders() });
+        const data = await res.json().catch(() => []);
+        if (getPayBatchCustomer() !== customer) return;
+        const rows = Array.isArray(data) ? data : [];
+        const total = Math.round(rows.reduce((sum, r) => sum + (parseFloat(r.unapplied_amount) || 0), 0) * 100) / 100;
+        payUnappliedCache = { customer, rows, total };
+    } catch (err) {
+        console.error('Failed to load unapplied credit', err);
+        if (getPayBatchCustomer() === customer) {
+            payUnappliedCache = { customer, rows: [], total: 0 };
+        }
+    }
+    updatePayTotals();
+}
+
+function isPayableSiReceipt(receipt) {
+    if (!receipt || !receipt.si_number) return false;
+    const status = String(receipt.status || '').trim().toLowerCase();
+    return status === 'pending' || status === 'partial';
+}
+
+function getReceiptRemainingBalance(receipt) {
+    if (!receipt) return 0;
+    if (receipt.remaining_balance !== undefined && receipt.remaining_balance !== null) {
+        return parseFloat(receipt.remaining_balance) || 0;
+    }
+    return Math.max((parseFloat(receipt.grand_total) || 0) - (parseFloat(receipt.already_paid) || 0), 0);
+}
+
+function hidePaySiSearchResults() {
+    const box = document.getElementById('pay-add-si-results');
+    if (box) box.style.display = 'none';
+}
+
+function renderPaySiSearchResults(query) {
+    const box = document.getElementById('pay-add-si-results');
+    if (!box) return;
+    const q = String(query || '').trim().toLowerCase();
+    const alreadyAdded = getPaySiNumbersInModal();
+    const matches = (Array.isArray(receiptTransactionsData) ? receiptTransactionsData : [])
+        .filter(r => isPayableSiReceipt(r) && !alreadyAdded.has(String(r.si_number)))
+        .filter(r => {
+            const batchCustomer = getPayBatchCustomer();
+            return !batchCustomer || String(r.customer || '').trim() === batchCustomer;
+        })
+        .filter(r => !q
+            || String(r.si_number || '').toLowerCase().includes(q)
+            || String(r.customer || '').toLowerCase().includes(q)
+            || String(formatDateForDisplay(r.date) || '').toLowerCase().includes(q))
+        .slice(0, 30);
+
+    box.innerHTML = '';
+    if (matches.length === 0) {
+        const empty = document.createElement('div');
+        empty.textContent = 'No matching Pending/Partial SI found';
+        empty.style.cssText = 'padding:10px; font-size:13px; color:#999;';
+        box.appendChild(empty);
+        box.style.display = 'block';
+        return;
+    }
+    matches.forEach(receipt => {
+        const item = document.createElement('div');
+        item.dataset.siNumber = receipt.si_number;
+        item.textContent = `${receipt.si_number} | ${formatDateForDisplay(receipt.date)} | ${receipt.customer || ''} | ${getReceiptRemainingBalance(receipt).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        item.style.cssText = 'padding:8px 10px; font-size:13px; color:#1a1f2e; cursor:pointer; border-bottom:1px solid #f0f0f0;';
+        item.addEventListener('mouseenter', () => { item.style.background = '#f5f5f5'; });
+        item.addEventListener('mouseleave', () => { item.style.background = ''; });
+        box.appendChild(item);
+    });
+    box.style.display = 'block';
+}
+
+function addPaySiLine(receipt) {
+    if (!receipt || !receipt.si_number) return false;
+    if (getPaySiNumbersInModal().has(String(receipt.si_number))) return false;
+    const batchCustomer = getPayBatchCustomer();
+    if (batchCustomer && String(receipt.customer || '').trim() !== batchCustomer) return false;
+    const container = document.getElementById('pay-si-lines');
+    if (!container) return false;
+
+    const line = document.createElement('div');
+    line.className = 'pay-si-line receipt-header-row';
+
+    const fields = [
+        ['SI #', 'pay-si-sino', receipt.si_number],
+        ['Date', 'pay-si-date', formatDateForDisplay(receipt.date)],
+        ['Customer', 'pay-si-customer', receipt.customer || ''],
+        ['Amount', 'pay-si-amount', getReceiptRemainingBalance(receipt).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })]
+    ];
+    fields.forEach(([labelText, className, value]) => {
+        const field = document.createElement('div');
+        field.className = 'receipt-field';
+        const label = document.createElement('label');
+        label.textContent = labelText;
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = className;
+        input.value = value;
+        input.readOnly = true;
+        input.style.cssText = 'padding: 6px 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 13px; background: #f5f5f5;';
+        field.appendChild(label);
+        field.appendChild(input);
+        line.appendChild(field);
+    });
+
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'pay-si-remove btn-secondary';
+    removeBtn.textContent = '×';
+    removeBtn.title = 'Remove SI';
+    removeBtn.style.cssText = 'align-self:flex-end; height:36px; padding:0 10px;';
+    line.appendChild(removeBtn);
+
+    container.appendChild(line);
+    updatePayTotals();
+    refreshPayUnapplied();
+    return true;
+}
+
+function addPaySiLineByNumber(siNumber) {
+    const receipt = (Array.isArray(receiptTransactionsData) ? receiptTransactionsData : [])
+        .find(r => String(r.si_number) === String(siNumber));
+    if (addPaySiLine(receipt)) {
+        const search = document.getElementById('pay-add-si-search');
+        if (search) search.value = '';
+        hidePaySiSearchResults();
+        if (search) search.focus();
+    }
+}
+
+function resetPaySiLines() {
+    const container = document.getElementById('pay-si-lines');
+    if (container) container.innerHTML = '';
+    const search = document.getElementById('pay-add-si-search');
+    if (search) search.value = '';
+    payUnappliedCache = { customer: '', rows: [], total: 0 };
+    const labelEl = document.getElementById('pay-add-si-label');
+    if (labelEl) labelEl.textContent = 'Add another SI';
+    hidePaySiSearchResults();
+}
+
+async function openPayModalEmpty() {
+    const modal = document.getElementById('pay-modal');
+    if (!modal) return;
+    const payBody = document.getElementById('pay-items-body');
+    if (payBody) {
+        payBody.innerHTML = '<tr><td><input type="date" class="pay-date"></td><td><input type="text" class="pay-amount" value=""></td><td><select class="pay-bank modal-select" style="min-width: 220px;"><option value="">-- Select Bank --</option></select></td></tr>';
+    }
+    resetPaySiLines();
+    await loadPayBankAccounts();
+    updatePayTotals();
+    syncPayLoanRowRestriction();
+    modal.style.display = 'flex';
+}
+
+async function loadPayBankAccounts() {
+    if (payBankOptionsCache) {
+        populatePayBankSelects();
+        return payBankOptionsCache;
+    }
+    if (payBankOptionsPromise) {
+        await payBankOptionsPromise;
+        populatePayBankSelects();
+        return payBankOptionsCache;
+    }
+    payBankOptionsPromise = (async () => {
+        const options = [];
+        try {
+            const bankRes = await fetch('/api/bank-accounts', { headers: getReceiptAuthHeaders() });
+            if (bankRes.ok) {
+                const banks = await bankRes.json();
+                const activeBanks = (Array.isArray(banks) ? banks : []).filter(b => b.status === 'Active');
+                activeBanks.forEach(bank => {
+                    const masked = maskPayAccountNumber(bank.bank_account_number);
+                    options.push({
+                        value: bank.bank_code || bank.bank,
+                        text: `${bank.bank_code || bank.bank} (${masked})`
+                    });
+                });
+            }
+        } catch (err) {
+            console.error('Failed to load banks', err);
+        }
+        try {
+            const loanRes = await fetch('/api/loan-accounts', { headers: getReceiptAuthHeaders() });
+            if (loanRes.ok) {
+                const loanAccounts = await loanRes.json();
+                const activeLoanAccounts = (Array.isArray(loanAccounts) ? loanAccounts : []).filter(a => a.status === 'Active');
+                if (activeLoanAccounts.length > 0) {
+                    options.push({ value: '', text: '--- Active Loan Accounts ---', disabled: true });
+                    activeLoanAccounts.forEach(account => {
+                        options.push({
+                            value: 'LOAN:' + account.loan_account_id,
+                            text: account.company_individual || account.loan_account_id,
+                            loanAccountId: account.loan_account_id
+                        });
+                    });
+                }
+            }
+        } catch (err) {
+            console.error('Failed to load loan accounts', err);
+        }
+        payBankOptionsCache = options;
+        return options;
+    })();
+    try {
+        await payBankOptionsPromise;
+    } finally {
+        payBankOptionsPromise = null;
+    }
+    populatePayBankSelects();
+    return payBankOptionsCache;
 }
 
 function generateReceiptItems() {
@@ -876,6 +1392,218 @@ function initializeReceiptModal() {
         initializeReceiptModal();
         applyReceiptRoleVisibility();
         
+const payItemsBody = document.getElementById('pay-items-body');
+        if (payItemsBody) {
+            payItemsBody.addEventListener('input', (e) => {
+                if (e.target.classList.contains('pay-amount')) {
+                    let raw = e.target.value.replace(/,/g, '');
+                    if (raw === '') { e.target.value = ''; } else if (raw.endsWith('.')) {
+                        const intPart = raw.slice(0, -1);
+                        const formatted = intPart ? parseFloat(intPart).toLocaleString('en-US') : '';
+                        e.target.value = formatted + '.';
+                    } else if (raw.includes('.')) {
+                        const [intPart, decPart] = raw.split('.');
+                        const formatted = intPart ? parseFloat(intPart).toLocaleString('en-US') : '';
+                        e.target.value = formatted + '.' + decPart;
+                    } else {
+                        const num = parseFloat(raw);
+                        if (!isNaN(num)) {
+                            e.target.value = num.toLocaleString('en-US');
+                        }
+                    }
+                    updatePayTotals();
+                }
+            });
+            payItemsBody.addEventListener('change', (e) => {
+                if (e.target.classList && e.target.classList.contains('pay-bank')) {
+                    syncPayLoanRowRestriction();
+                }
+            });
+        }
+        loadPayBankAccounts();
+        updatePayTotals();
+        const paySiSearch = document.getElementById('pay-add-si-search');
+        const paySiResults = document.getElementById('pay-add-si-results');
+        const paySiLines = document.getElementById('pay-si-lines');
+        if (paySiSearch && paySiResults) {
+            paySiSearch.addEventListener('input', () => renderPaySiSearchResults(paySiSearch.value));
+            paySiSearch.addEventListener('focus', () => renderPaySiSearchResults(paySiSearch.value));
+            paySiSearch.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    hidePaySiSearchResults();
+                } else if (e.key === 'Enter' && paySiResults.style.display !== 'none') {
+                    const first = paySiResults.querySelector('[data-si-number]');
+                    if (first) {
+                        e.preventDefault();
+                        addPaySiLineByNumber(first.dataset.siNumber);
+                    }
+                }
+            });
+            paySiResults.addEventListener('mousedown', (e) => e.preventDefault());
+            paySiResults.addEventListener('click', (e) => {
+                const item = e.target.closest('[data-si-number]');
+                if (!item) return;
+                addPaySiLineByNumber(item.dataset.siNumber);
+            });
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('#pay-add-si-wrap')) hidePaySiSearchResults();
+            });
+        }
+        if (paySiLines) {
+            paySiLines.addEventListener('click', (e) => {
+                const removeBtn = e.target.closest('.pay-si-remove');
+                if (!removeBtn) return;
+                const line = removeBtn.closest('.pay-si-line');
+                if (line) {
+                    line.remove();
+                    updatePayTotals();
+                    refreshPayUnapplied();
+                }
+            });
+        }
+        const payAddRowBtn = document.getElementById('pay-add-row-btn');
+        if (payAddRowBtn) {
+            payAddRowBtn.addEventListener('click', async () => {
+                const hasLoanRecipient = Array.from(document.querySelectorAll('.pay-bank')).some(s => String(s.value || '').startsWith('LOAN:'));
+                if (hasLoanRecipient) {
+                    alert('Loan account can only be used as the only payment row');
+                    return;
+                }
+                const tbody = document.getElementById('pay-items-body');
+                if (!tbody) return;
+                const row = document.createElement('tr');
+                row.innerHTML = '<td><input type="date" class="pay-date"></td><td><input type="text" class="pay-amount" value=""></td><td><select class="pay-bank modal-select" style="min-width: 220px;"><option value="">-- Select Bank --</option></select></td>';
+                tbody.appendChild(row);
+                await loadPayBankAccounts();
+                updatePayTotals();
+            });
+        }
+        const payReceiptsBtn = document.getElementById('pay-receipts-btn');
+        if (payReceiptsBtn) {
+            payReceiptsBtn.addEventListener('click', async () => {
+                await openPayModalEmpty();
+                const search = document.getElementById('pay-add-si-search');
+                if (search) search.focus();
+            });
+        }
+        const closePayBtn = document.getElementById('close-pay-modal');
+        if (closePayBtn) {
+            closePayBtn.addEventListener('click', () => {
+                const modal = document.getElementById('pay-modal');
+                if (modal) modal.style.display = 'none';
+            });
+        }
+
+        const savePayBtn = document.getElementById('save-pay-btn');
+        if (savePayBtn) {
+            savePayBtn.addEventListener('click', async () => {
+                const siReceipts = Array.from(document.querySelectorAll('.pay-si-line')).map(line => ({
+                    si_number: line.querySelector('.pay-si-sino') ? line.querySelector('.pay-si-sino').value : '',
+                    date: line.querySelector('.pay-si-date') ? line.querySelector('.pay-si-date').value : '',
+                    customer: line.querySelector('.pay-si-customer') ? line.querySelector('.pay-si-customer').value : '',
+                    amount: parseFloat(String(line.querySelector('.pay-si-amount') ? line.querySelector('.pay-si-amount').value : '').replace(/,/g, '')) || 0
+                })).filter(r => r.si_number);
+                if (siReceipts.length === 0) {
+                    alert('Please add at least one SI to pay');
+                    return;
+                }
+                const batchCustomers = [...new Set(siReceipts.map(r => String(r.customer || '').trim()))];
+                if (batchCustomers.length !== 1) {
+                    alert('One customer per payment batch: selected receipts must all belong to the same customer');
+                    return;
+                }
+                siReceipts.sort((a, b) => {
+                    const byDate = String(a.date).localeCompare(String(b.date));
+                    return byDate !== 0 ? byDate : String(a.si_number).localeCompare(String(b.si_number));
+                });
+
+                const paymentRows = [];
+                const payBodyRows = document.querySelectorAll('#pay-items-body tr');
+                for (let i = 0; i < payBodyRows.length; i++) {
+                    const row = payBodyRows[i];
+                    const dateEl = row.querySelector('.pay-date');
+                    const amountEl = row.querySelector('.pay-amount');
+                    const bankEl = row.querySelector('.pay-bank');
+                    const paymentDate = dateEl ? dateEl.value : '';
+                    const amountRaw = amountEl ? amountEl.value : '';
+                    const recipientAccount = bankEl ? bankEl.value : '';
+                    if (!paymentDate && !String(amountRaw).trim() && !recipientAccount) continue;
+                    const amount = parseFloat(String(amountRaw).replace(/,/g, ''));
+                    if (!paymentDate) {
+                        alert(`Payment row ${i + 1}: date is required`);
+                        if (dateEl) dateEl.focus();
+                        return;
+                    }
+                    if (!isFinite(amount) || amount <= 0) {
+                        alert(`Payment row ${i + 1}: amount must be greater than 0`);
+                        if (amountEl) amountEl.focus();
+                        return;
+                    }
+                    if (!recipientAccount) {
+                        alert(`Payment row ${i + 1}: recipient is required`);
+                        if (bankEl) bankEl.focus();
+                        return;
+                    }
+                    paymentRows.push({ payment_date: paymentDate, amount, recipient_account: recipientAccount });
+                }
+                if (paymentRows.length === 0 && !(payUnappliedCreditAppliedPreview > 0)) {
+                    alert('Please add at least one payment row or unapplied credit');
+                    return;
+                }
+                const loanPaymentRows = paymentRows.filter(p => String(p.recipient_account || '').startsWith('LOAN:'));
+                if (loanPaymentRows.length > 0 && paymentRows.length !== 1) {
+                    alert('Loan account can only be used as the only payment row');
+                    return;
+                }
+
+                const discrepancyEl = document.getElementById('pay-discrepancy');
+                const discrepancyAmount = parseFloat(String(discrepancyEl ? discrepancyEl.value : '').replace(/,/g, '')) || 0;
+
+                const originalText = savePayBtn.textContent;
+                savePayBtn.disabled = true;
+                savePayBtn.textContent = 'Saving...';
+                try {
+                    const res = await fetch(`${API_BASE_RECEIPTS}/pay`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', ...getReceiptAuthHeaders() },
+                        body: JSON.stringify({ receipts: siReceipts, payments: paymentRows, discrepancy_amount: discrepancyAmount })
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                        throw new Error(data.error || 'Failed to save receipt payment');
+                    }
+                    const loanTxCreated = Array.isArray(data.loan_transactions_created) && data.loan_transactions_created.length ? data.loan_transactions_created[0] : null;
+                    const sweptAmount = parseFloat(data.swept_amount) || 0;
+                    const sweptCount = Array.isArray(data.swept_receipts) ? data.swept_receipts.length : 0;
+                    alert((parseFloat(data.unapplied_credit_used) > 0
+                        ? `Receipt payment saved successfully (${parseFloat(data.unapplied_credit_used).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} unapplied credit applied)`
+                        : 'Receipt payment saved successfully')
+                        + (sweptAmount > 0 ? ` ${sweptAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} excess automatically applied to ${sweptCount} oldest unpaid receipt(s).` : '')
+                        + (loanTxCreated ? ` Loan transaction ${loanTxCreated.loan_transaction_id} created.` : ''));
+                    const modal = document.getElementById('pay-modal');
+                    if (modal) modal.style.display = 'none';
+                    resetPaySiLines();
+                    const payBody = document.getElementById('pay-items-body');
+                    if (payBody) {
+                        payBody.innerHTML = '<tr><td><input type="date" class="pay-date"></td><td><input type="text" class="pay-amount" value=""></td><td><select class="pay-bank modal-select" style="min-width: 220px;"><option value="">-- Select Bank --</option></select></td></tr>';
+                    }
+                    updatePayTotals();
+                    syncPayLoanRowRestriction();
+                    loadReceiptTransactions();
+                    loadCustomerReceivables();
+                    loadTotalReceivables();
+                    loadMonthlySales();
+                    loadReceiptPayments();
+                    loadReceiptPaymentAllocations();
+                } catch (err) {
+                    alert(err.message || 'Failed to save receipt payment');
+                } finally {
+                    savePayBtn.disabled = false;
+                    savePayBtn.textContent = originalText;
+                }
+            });
+        }
+
         const uploadBtn = document.getElementById('upload-db-btn');
         if (uploadBtn) {
             uploadBtn.addEventListener('click', () => {
@@ -1167,6 +1895,8 @@ function initializeReceiptModal() {
         loadCustomerReceivables();
         loadTotalReceivables();
         loadMonthlySales();
+        loadReceiptPayments();
+        loadReceiptPaymentAllocations();
         loadWeeklySchedule();
         initializeScheduleCells();
 
@@ -1190,6 +1920,32 @@ function initializeReceiptModal() {
                     receiptSortDirection = 'asc';
                 }
                 applyReceiptSortingAndSearch();
+            });
+        });
+
+        const receiptPaymentsSearchInput = document.getElementById('receipt-payments-search');
+        if (receiptPaymentsSearchInput) {
+            let paymentsSearchDebounce;
+            receiptPaymentsSearchInput.addEventListener('input', (e) => {
+                clearTimeout(paymentsSearchDebounce);
+                paymentsSearchDebounce = setTimeout(() => {
+                    receiptPaymentsSearchQuery = e.target.value;
+                    renderReceiptPayments();
+                }, 200);
+            });
+        }
+
+        document.querySelectorAll('.receipt-payments-box th.sortable').forEach(th => {
+            th.addEventListener('click', () => {
+                const col = th.dataset.sort;
+                if (!col) return;
+                if (receiptPaymentsSortColumn === col) {
+                    receiptPaymentsSortDirection *= -1;
+                } else {
+                    receiptPaymentsSortColumn = col;
+                    receiptPaymentsSortDirection = 1;
+                }
+                renderReceiptPayments();
             });
         });
 
@@ -1317,9 +2073,9 @@ function initializeReceiptModal() {
         });
     }
     
-    function renderReceiptPage() {
-        const tbody = document.getElementById('receipt-transactions-body');
-        if (!tbody) return;
+function renderReceiptPage() {
+    const tbody = document.getElementById('receipt-transactions-body');
+    if (!tbody) return;
         
         const filteredData = getFilteredAndSortedReceipts();
         const start = (receiptCurrentPage - 1) * receiptRowsPerPage;
@@ -1549,6 +2305,132 @@ function initializeReceiptModal() {
         printWindow.addEventListener('afterprint', function() {
             printWindow.close();
         });
+    }
+
+    async function loadReceiptPayments() {
+        const tbody = document.getElementById('receipt-payments-body');
+        if (!tbody) return;
+        try {
+            const res = await fetch(`${API_BASE_RECEIPTS}/payments`, { headers: getReceiptAuthHeaders() });
+            const data = await res.json();
+            if (!Array.isArray(data)) {
+                console.error('Receipt payments data is not an array', data);
+                tbody.innerHTML = '<tr><td colspan="7">Failed to load data</td></tr>';
+                return;
+            }
+            receiptPaymentsData = data;
+            renderReceiptPayments();
+        } catch (err) {
+            console.error('Failed to load receipt payments', err);
+            tbody.innerHTML = '<tr><td colspan="7">Failed to load data</td></tr>';
+        }
+    }
+
+    function updateReceiptPaymentsSortArrows() {
+        const paymentsTable = document.querySelector('.receipt-payments-box table.data-table');
+        if (!paymentsTable) return;
+        paymentsTable.querySelectorAll('th.sortable').forEach(th => {
+            const arrow = th.querySelector('.sort-arrow');
+            if (arrow) arrow.textContent = '⇅';
+        });
+        if (receiptPaymentsSortColumn) {
+            const activeHeader = paymentsTable.querySelector(`th.sortable[data-sort="${receiptPaymentsSortColumn}"]`);
+            if (activeHeader) {
+                const arrow = activeHeader.querySelector('.sort-arrow');
+                if (arrow) arrow.textContent = receiptPaymentsSortDirection === 1 ? '▲' : '▼';
+            }
+        }
+    }
+
+    function renderReceiptPayments() {
+        const tbody = document.getElementById('receipt-payments-body');
+        if (!tbody) return;
+
+        const searchTerm = String(receiptPaymentsSearchQuery || '').trim().toLowerCase();
+        let filteredData = receiptPaymentsData;
+        if (searchTerm) {
+            filteredData = receiptPaymentsData.filter(row => {
+                const amountStr = parseFloat(row.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                return (
+                    String(row.id || '').toLowerCase().includes(searchTerm) ||
+                    String(row.customer || '').toLowerCase().includes(searchTerm) ||
+                    String(row.recipient_account || '').toLowerCase().includes(searchTerm) ||
+                    formatDateForDisplay(row.payment_date).toLowerCase().includes(searchTerm) ||
+                    amountStr.toLowerCase().includes(searchTerm)
+                );
+            });
+        }
+
+        if (receiptPaymentsSortColumn) {
+            filteredData = [...filteredData].sort((a, b) => {
+                let va = a[receiptPaymentsSortColumn];
+                let vb = b[receiptPaymentsSortColumn];
+                if (receiptPaymentsSortColumn === 'id' || receiptPaymentsSortColumn === 'amount') {
+                    va = parseFloat(va) || 0;
+                    vb = parseFloat(vb) || 0;
+                } else if (receiptPaymentsSortColumn === 'payment_date') {
+                    va = formatDateForDisplay(va);
+                    vb = formatDateForDisplay(vb);
+                } else {
+                    va = (va || '').toString().toLowerCase();
+                    vb = (vb || '').toString().toLowerCase();
+                }
+                if (va < vb) return -1 * receiptPaymentsSortDirection;
+                if (va > vb) return 1 * receiptPaymentsSortDirection;
+                return 0;
+            });
+        }
+
+        updateReceiptPaymentsSortArrows();
+
+        if (filteredData.length === 0) {
+            tbody.innerHTML = receiptPaymentsData.length === 0
+                ? '<tr><td colspan="7">No receipt payments yet</td></tr>'
+                : '<tr><td colspan="7" style="text-align:center;">No receipt payments found</td></tr>';
+            return;
+        }
+
+        const fmt = (val) => parseFloat(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        tbody.innerHTML = filteredData.map(row => `
+            <tr>
+                <td>${row.id}</td>
+                <td>${formatDateForDisplay(row.payment_date)}</td>
+                <td>${row.customer || ''}</td>
+                <td>${fmt(row.amount)}</td>
+                <td>${row.recipient_account || ''}</td>
+                <td>${fmt(row.unapplied_amount)}</td>
+                <td>${fmt(row.discrepancy_amount)}</td>
+            </tr>
+        `).join('');
+    }
+
+    async function loadReceiptPaymentAllocations() {
+        const tbody = document.getElementById('receipt-payment-allocations-body');
+        if (!tbody) return;
+        try {
+            const res = await fetch(`${API_BASE_RECEIPTS}/payment-allocations`, { headers: getReceiptAuthHeaders() });
+            const data = await res.json();
+            if (!Array.isArray(data)) {
+                console.error('Receipt payment allocations data is not an array', data);
+                tbody.innerHTML = '<tr><td colspan="3">Failed to load data</td></tr>';
+                return;
+            }
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="3">No receipt payment allocations yet</td></tr>';
+                return;
+            }
+            const fmt = (val) => parseFloat(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            tbody.innerHTML = data.map(row => `
+                <tr>
+                    <td>${row.payment_id}</td>
+                    <td>${row.receipt_si_number || ''}</td>
+                    <td>${fmt(row.allocated_amount)}</td>
+                </tr>
+            `).join('');
+        } catch (err) {
+            console.error('Failed to load receipt payment allocations', err);
+            tbody.innerHTML = '<tr><td colspan="3">Failed to load data</td></tr>';
+        }
     }
 
     async function loadCustomerReceivables() {

@@ -210,14 +210,20 @@ var openGenerate13thModal = async () => {
         const employeeIds = S.generate13thRows.map(r => r.employeeId).filter(Boolean);
         if (employeeIds.length > 0) {
             const [lastYearRes, thisYearRes] = await Promise.all([
-                fetch(`/api/employee-profiles/13th-month-batch?employee_ids=${encodeURIComponent(employeeIds.join(','))}&year=${encodeURIComponent(lastYear)}`, { signal }),
+                fetch(`/api/thirteenth-month-pay/year/${encodeURIComponent(lastYear)}`, { signal }),
                 fetch(`/api/employee-profiles/13th-month-batch?employee_ids=${encodeURIComponent(employeeIds.join(','))}&year=${encodeURIComponent(currentYear)}`, { signal })
             ]);
             if (lastYearRes.ok) {
                 const lastYearData = await lastYearRes.json();
+                const byEmp = {};
+                (Array.isArray(lastYearData) ? lastYearData : []).forEach(r => {
+                    byEmp[r.employee_id] = r;
+                });
                 S.generate13thRows.forEach(row => {
-                    if (lastYearData[row.employeeId] !== undefined) {
-                        row.lastYear = Number(lastYearData[row.employeeId]) || 0;
+                    const rec = byEmp[row.employeeId];
+                    if (rec) {
+                        row.lastYear = Number(rec.thirteenth_month) || 0;
+                        row.lastYearBonus = Number(rec.bonus) || 0;
                     }
                 });
             }
@@ -301,9 +307,9 @@ var initializeModal = async () => {
     S.generate13thGrandTotal = document.getElementById('generate-13th-grand-total');
     S.printGenerate13thBtn = document.getElementById('print-generate-13th-btn');
 
-    if (S.closeGenerate13thModal && S.generate13thModal) {
-        S.closeGenerate13thModal.addEventListener('click', () => {
-            S.generate13thModal.style.display = 'none';
+    if (S.printGenerate13thBtn) {
+        S.printGenerate13thBtn.addEventListener('click', () => {
+            openPrintPreviewModal();
         });
     }
 

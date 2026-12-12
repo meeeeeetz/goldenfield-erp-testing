@@ -90,24 +90,27 @@ ModuleComponents['finance-loans'] = (container) => {
                 </div>
             </div>
             <div class="card graph-placeholder loan-transaction-card">
-                <h3>Loan Transaction</h3>
+                <div class="box-header-row">
+                    <h3>Loan Transaction</h3>
+                    <input type="text" id="loan-transactions-search" placeholder="Search transactions..." style="padding: 6px 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 13px; width: 220px; margin-left: auto;">
+                </div>
                 <div class="table-wrap">
                     <table class="data-table product-table">
-<thead>
-                                <tr>
-                                    <th>Loan Transaction ID</th>
-                                    <th>Source ID</th>
-                                    <th>Date</th>
-                                    <th>Loan Account</th>
-                                    <th>Borrow</th>
-                                    <th>Pay Principal</th>
-                                    <th>Pay Interest</th>
-                                    <th>Source Account</th>
-                                    <th>Check Number</th>
-                                    <th>Remaining Balance</th>
-                                    <th>Delete</th>
-                                </tr>
-                            </thead>
+                        <thead>
+                            <tr>
+                                <th class="sortable" data-sort="loan_transaction_id">Loan Transaction ID<span class="sort-arrow">&#8645;</span></th>
+                                <th>Source ID</th>
+                                <th class="sortable" data-sort="date">Date<span class="sort-arrow">&#8645;</span></th>
+                                <th>Loan Account</th>
+                                <th>Borrow</th>
+                                <th>Pay Principal</th>
+                                <th>Pay Interest</th>
+                                <th>Source Account</th>
+                                <th>Check Number</th>
+                                <th>Remaining Balance</th>
+                                <th>Delete</th>
+                            </tr>
+                        </thead>
                         <tbody id="loan-transactions-table-body">
                         </tbody>
                     </table>
@@ -850,8 +853,13 @@ ModuleComponents['finance-loans'] = (container) => {
 
     // Loan Transactions Table
     var loanTransactionsData = [];
+    var loanTransactionsFilteredData = [];
     var loanTransactionsCurrentPage = 1;
     var loanTransactionsPerPage = 5;
+    var loanTransactionsSearchQuery = '';
+    var loanTransactionsSortColumn = 'date';
+    var loanTransactionsSortDirection = 'desc';
+    var loanTransactionsTotalPages = 1;
 
     async function loadLoanTransactionsTable() {
         const tbody = document.getElementById('loan-transactions-table-body');
@@ -863,11 +871,68 @@ ModuleComponents['finance-loans'] = (container) => {
             });
             if (!res.ok) throw new Error('Failed to fetch loan transactions');
             loanTransactionsData = await res.json();
-            renderLoanTransactionsTable();
+            loanTransactionsCurrentPage = 1;
+            applyLoanTransactionsFilterAndSort();
         } catch (err) {
             console.error('Failed to load loan transactions', err);
-            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: #e74c3c;">Failed to load data</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="11" style="text-align:center; color: #e74c3c;">Failed to load data</td></tr>';
         }
+    }
+
+    function getFilteredAndSortedLoanTransactions() {
+        let data = [...loanTransactionsData];
+
+        if (loanTransactionsSearchQuery) {
+            const query = loanTransactionsSearchQuery.toLowerCase();
+            data = data.filter(row =>
+                (row.loan_transaction_id || '').toLowerCase().includes(query) ||
+                (row.source_id || '').toLowerCase().includes(query) ||
+                (row.loan_account_id || '').toLowerCase().includes(query) ||
+                (row.date ? new Date(row.date).toLocaleDateString().toLowerCase() : '').includes(query)
+            );
+        }
+
+        const col = loanTransactionsSortColumn;
+        const dir = loanTransactionsSortDirection === 'asc' ? 1 : -1;
+
+        data.sort((a, b) => {
+            let valA = a[col];
+            let valB = b[col];
+
+            if (col === 'date') {
+                valA = new Date(valA).getTime() || 0;
+                valB = new Date(valB).getTime() || 0;
+            } else {
+                valA = String(valA || '').toLowerCase();
+                valB = String(valB || '').toLowerCase();
+            }
+
+            if (valA < valB) return -1 * dir;
+            if (valA > valB) return 1 * dir;
+            return 0;
+        });
+
+        return data;
+    }
+
+    function applyLoanTransactionsFilterAndSort() {
+        loanTransactionsFilteredData = getFilteredAndSortedLoanTransactions();
+        renderLoanTransactionsTable();
+        loanTransactionsTotalPages = Math.max(1, Math.ceil(loanTransactionsFilteredData.length / loanTransactionsPerPage));
+        renderLoanTransactionsPagination(loanTransactionsTotalPages);
+        updateLoanTransactionsSortIndicators();
+    }
+
+    function updateLoanTransactionsSortIndicators() {
+        document.querySelectorAll('.loan-transaction-card .sortable').forEach(th => {
+            const icon = th.querySelector('.sort-arrow');
+            if (!icon) return;
+            if (th.dataset.sort === loanTransactionsSortColumn) {
+                icon.textContent = loanTransactionsSortDirection === 'asc' ? '▲' : '▼';
+            } else {
+                icon.textContent = '⇕';
+            }
+        });
     }
 
     function renderLoanTransactionsTable() {
@@ -876,14 +941,14 @@ ModuleComponents['finance-loans'] = (container) => {
 
         const start = (loanTransactionsCurrentPage - 1) * loanTransactionsPerPage;
         const end = start + loanTransactionsPerPage;
-        const pageData = loanTransactionsData.slice(start, end);
+        const pageData = loanTransactionsFilteredData.slice(start, end);
 
         let runningBalance = 0;
         const fmt = (val) => 'P ' + Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
         // Group transactions by account and calculate running balance per account
         const accountBalances = {};
-        loanTransactionsData.forEach(t => {
+        loanTransactionsFilteredData.forEach(t => {
             const acct = t.loan_account_id;
             if (!accountBalances[acct]) accountBalances[acct] = 0;
             accountBalances[acct] += (t.borrow_amount || 0) - (t.payment_principal_amount || 0);
@@ -926,10 +991,6 @@ ModuleComponents['finance-loans'] = (container) => {
                 deleteLoanTransaction(transactionId);
             });
         });
-
-        // Render pagination
-        const totalPages = Math.max(1, Math.ceil(loanTransactionsData.length / loanTransactionsPerPage));
-        renderLoanTransactionsPagination(totalPages);
     }
 
     async function deleteLoanTransaction(transactionId) {
@@ -987,42 +1048,47 @@ ModuleComponents['finance-loans'] = (container) => {
         container.innerHTML = html;
 
         document.getElementById('loan-transactions-first-btn')?.addEventListener('click', () => {
-            if (loanTransactionsCurrentPage !== 1 && totalPages > 1) {
+            if (loanTransactionsCurrentPage !== 1 && loanTransactionsTotalPages > 1) {
                 loanTransactionsCurrentPage = 1;
                 renderLoanTransactionsTable();
+                renderLoanTransactionsPagination(loanTransactionsTotalPages);
             }
         });
 
         document.getElementById('loan-transactions-prev-btn')?.addEventListener('click', () => {
-            if (loanTransactionsCurrentPage > 1 && totalPages > 1) {
+            if (loanTransactionsCurrentPage > 1 && loanTransactionsTotalPages > 1) {
                 loanTransactionsCurrentPage--;
                 renderLoanTransactionsTable();
+                renderLoanTransactionsPagination(loanTransactionsTotalPages);
             }
         });
 
         document.getElementById('loan-transactions-next-btn')?.addEventListener('click', () => {
-            if (loanTransactionsCurrentPage < totalPages && totalPages > 1) {
+            if (loanTransactionsCurrentPage < loanTransactionsTotalPages && loanTransactionsTotalPages > 1) {
                 loanTransactionsCurrentPage++;
                 renderLoanTransactionsTable();
+                renderLoanTransactionsPagination(loanTransactionsTotalPages);
             }
         });
 
         document.getElementById('loan-transactions-last-btn')?.addEventListener('click', () => {
-            if (loanTransactionsCurrentPage !== totalPages && totalPages > 1) {
-                loanTransactionsCurrentPage = totalPages;
+            if (loanTransactionsCurrentPage !== loanTransactionsTotalPages && loanTransactionsTotalPages > 1) {
+                loanTransactionsCurrentPage = loanTransactionsTotalPages;
                 renderLoanTransactionsTable();
+                renderLoanTransactionsPagination(loanTransactionsTotalPages);
             }
         });
 
-        const pageCount = totalPages <= 7 ? totalPages : 7;
-        const startPage = totalPages <= 7 ? 1 : Math.max(1, loanTransactionsCurrentPage - 3);
-        const endPage = totalPages <= 7 ? totalPages : Math.min(totalPages, startPage + 6);
+        const pageCount = loanTransactionsTotalPages <= 7 ? loanTransactionsTotalPages : 7;
+        const startPage = loanTransactionsTotalPages <= 7 ? 1 : Math.max(1, loanTransactionsCurrentPage - 3);
+        const endPage = loanTransactionsTotalPages <= 7 ? loanTransactionsTotalPages : Math.min(loanTransactionsTotalPages, startPage + 6);
         for (let i = startPage; i <= endPage; i++) {
             const btn = document.getElementById(`loan-transactions-page-${i}`);
             if (btn) {
                 btn.addEventListener('click', () => {
                     loanTransactionsCurrentPage = i;
                     renderLoanTransactionsTable();
+                    renderLoanTransactionsPagination(loanTransactionsTotalPages);
                 });
             }
         }
@@ -1073,6 +1139,30 @@ ModuleComponents['finance-loans'] = (container) => {
     loadLoanAccountsTable();
     loadLoanTransactionsTable();
     loadLoanSummaryTable();
+
+    // Loan Transactions search and sort
+    const loanSearchInput = document.getElementById('loan-transactions-search');
+    if (loanSearchInput) {
+        loanSearchInput.addEventListener('input', (e) => {
+            loanTransactionsSearchQuery = e.target.value.trim();
+            loanTransactionsCurrentPage = 1;
+            applyLoanTransactionsFilterAndSort();
+        });
+    }
+
+    document.querySelectorAll('.loan-transaction-card .sortable').forEach(th => {
+        th.addEventListener('click', () => {
+            const column = th.dataset.sort;
+            if (!column) return;
+            if (loanTransactionsSortColumn === column) {
+                loanTransactionsSortDirection = loanTransactionsSortDirection === 'asc' ? 'desc' : 'asc';
+            } else {
+                loanTransactionsSortColumn = column;
+                loanTransactionsSortDirection = 'asc';
+            }
+            applyLoanTransactionsFilterAndSort();
+        });
+    });
 };
 
 function initializeModule(contentArea) {

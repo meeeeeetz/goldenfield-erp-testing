@@ -44,6 +44,43 @@ router.post('/batch', async (req, res) => {
   }
 });
 
+router.post('/pay', async (req, res) => {
+  try {
+    const { receipts, payments } = req.body || {};
+    const result = await controller.payReceipts(receipts, payments, req.user?.id || null);
+    res.status(201).json(result);
+  } catch (error) {
+    res.status(error.statusCode || 500).json({ error: error.message });
+  }
+});
+
+router.get('/payments', async (req, res) => {
+  try {
+    const payments = await controller.getReceiptPayments();
+    res.json(payments);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.get('/unapplied', async (req, res) => {
+  try {
+    const unapplied = await controller.getUnappliedPayments(req.query.customer);
+    res.json(unapplied);
+  } catch (error) {
+    res.status(error.statusCode || 500).json({ error: error.message });
+  }
+});
+
+router.get('/payment-allocations', async (req, res) => {
+  try {
+    const allocations = await controller.getReceiptPaymentAllocations();
+    res.json(allocations);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 router.get('/', async (req, res) => {
   try {
     const receipts = await controller.getAllReceiptIssues();

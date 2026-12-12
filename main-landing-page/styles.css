@@ -3728,6 +3728,33 @@ input[type="date"].modal-select {
     font-weight: 700;
 }
 
+.loan-transaction-card .box-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.loan-transaction-card .box-header-row h3 {
+    margin: 0;
+}
+
+.loan-transaction-card .sortable {
+    cursor: pointer;
+    user-select: none;
+}
+
+.loan-transaction-card .sortable:hover {
+    background-color: #f5f5f5;
+}
+
+.loan-transaction-card .sort-arrow {
+    font-size: 13px;
+    margin-left: 4px;
+    color: #a88805;
+    font-weight: 700;
+}
+
 .sales-cards-row {
     grid-template-columns: repeat(2, 1fr);
     margin-top: 16px;
