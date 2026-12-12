@@ -223,13 +223,17 @@ class PassbookStatementController {
         const values = [];
         const params = [];
         let paramIndex = 0;
+        const parseAmount = (v) => {
+            const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '').replace(/[^0-9.\-]/g, '').trim());
+            return isNaN(n) ? 0 : n;
+        };
         for (const row of rows) {
             const base = ++paramIndex;
             params.push(row.code_book_page);
             params.push(row.date);
-            params.push(row.debit);
-            params.push(row.credit);
-            params.push(row.balance);
+            params.push(parseAmount(row.debit));
+            params.push(parseAmount(row.credit));
+            params.push(parseAmount(row.balance));
             params.push(row.link || '');
             values.push(`($${base}, $${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5})`);
             paramIndex = base + 5;

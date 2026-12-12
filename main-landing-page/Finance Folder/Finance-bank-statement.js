@@ -1186,7 +1186,10 @@ if (saveReconcileBtn) saveReconcileBtn.addEventListener('click', () => { if (rec
                     errors.push(`Row ${i + 1}: missing required fields (date, bank_code, book_no, page_no)`);
                     continue;
                 }
-                if (isNaN(parseFloat(debit)) || isNaN(parseFloat(credit)) || isNaN(parseFloat(balance))) {
+                const debitAmount = parseCsvAmount(debit);
+                const creditAmount = parseCsvAmount(credit);
+                const balanceAmount = parseCsvAmount(balance);
+                if (isNaN(debitAmount) || isNaN(creditAmount) || isNaN(balanceAmount)) {
                     errors.push(`Row ${i + 1}: debit, credit, and balance must be numbers`);
                     continue;
                 }
@@ -1194,9 +1197,9 @@ if (saveReconcileBtn) saveReconcileBtn.addEventListener('click', () => { if (rec
                 rows.push({
                     code_book_page: codeBookPage,
                     date,
-                    debit: parseFloat(debit),
-                    credit: parseFloat(credit),
-                    balance: parseFloat(balance)
+                    debit: debitAmount,
+                    credit: creditAmount,
+                    balance: balanceAmount
                 });
             }
             if (errors.length > 0) {
@@ -1211,7 +1214,7 @@ if (saveReconcileBtn) saveReconcileBtn.addEventListener('click', () => { if (rec
                 });
                 if (!res.ok) {
                     const errData = await res.json().catch(() => ({}));
-                    throw new Error(errData.error || `Server error: ${res.statusCode}`);
+                    throw new Error(errData.error || `Server error: ${res.status}`);
                 }
                 const data = await res.json();
                 alert(`Successfully imported ${data.inserted} statement rows`);
@@ -1228,6 +1231,12 @@ if (saveReconcileBtn) saveReconcileBtn.addEventListener('click', () => { if (rec
     function parseAmount(value) {
         const n = parseFloat(String(value).replace(/,/g, '').trim());
         return isNaN(n) ? 0 : n;
+    }
+
+    function parseCsvAmount(value) {
+        const cleaned = String(value == null ? '' : value).trim().replace(/^"|"$/g, '').replace(/,/g, '').replace(/[^0-9.\-]/g, '');
+        if (cleaned === '' || cleaned === '-' || cleaned === '.') return NaN;
+        return parseFloat(cleaned);
     }
 
     function recomputeBalances() {
