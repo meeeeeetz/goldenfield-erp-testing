@@ -141,8 +141,12 @@ ModuleComponents['sales-receipt-issuance'] = (container) => {
                     <span class="btn-label">Issue Receipt</span>
                 </button>
                 <button id="pay-receipts-btn" class="btn-icon-circle" style="background-color: #EAD355; color: #1a1f2e;">
-                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></svg>
                     <span class="btn-label">Pay Receipts</span>
+                </button>
+                <button id="check-balance-btn" class="btn-icon-circle" style="background-color: #2E86DE; color: #fff;">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+                    <span class="btn-label">Check & Balance</span>
                 </button>
                 <button id="upload-db-btn" class="btn-icon-circle btn-upload-db" style="background-color: #D8A309; color: #fff;">
                     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
@@ -423,6 +427,59 @@ ModuleComponents['sales-receipt-issuance'] = (container) => {
                         </div>
                         <div class="modal-tab-actions">
                             <button class="btn-primary" id="save-pay-btn">Save</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="check-balance-modal" class="modal" style="display:none;">
+                <div class="modal-content egg-products-modal" style="padding: 20px; box-sizing: border-box; overflow: auto; max-height: 90vh; width: 90%; max-width: 1000px;">
+                    <div class="modal-header-row">
+                        <h3>Check & Balance - Customer Receivables</h3>
+                        <button class="modal-close-btn" id="close-check-balance-modal">&times;</button>
+                    </div>
+                        <div class="cb-form">
+                            <div style="display:flex; gap:12px; margin-bottom:16px; flex-wrap:wrap; align-items:flex-end;">
+                                <div class="modal-field" style="flex:1; min-width:200px;">
+                                    <label>Customer</label>
+                                    <select id="cb-customer-select" class="modal-select" style="width:100%;">
+                                        <option value="">-- Select Customer --</option>
+                                    </select>
+                                </div>
+                                <div class="modal-field" style="min-width:160px;">
+                                    <label>Status Filter</label>
+                                    <select id="cb-status-filter" class="modal-select">
+                                        <option value="all">All</option>
+                                        <option value="Pending">Pending</option>
+                                        <option value="Partial">Partial</option>
+                                        <option value="Paid">Paid</option>
+                                    </select>
+                                </div>
+                            </div>
+                        <div class="table-wrap" style="max-height:500px; overflow-y:auto;">
+                            <table class="data-table product-table">
+                                <thead>
+                                    <tr>
+                                        <th>SI Number</th>
+                                        <th>Date</th>
+                                        <th>Status</th>
+                                        <th>Grand Total</th>
+                                        <th>Paid</th>
+                                        <th>Remaining</th>
+                                        <th>Payments</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="cb-receipts-body">
+                                    <tr><td colspan="7" style="text-align:center; color:#888;">Select a customer to load data</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div style="margin-top:16px; padding:12px; background:#f8f9fa; border-radius:6px;">
+                            <div style="display:flex; gap:24px; flex-wrap:wrap;">
+                                <div><strong>Total Receivables:</strong> <span id="cb-total-receivables">P 0.00</span></div>
+                                <div><strong>Total Payments:</strong> <span id="cb-total-payments">P 0.00</span></div>
+                                <div><strong>Unapplied Credit:</strong> <span id="cb-unapplied-credit">P 0.00</span></div>
+                                <div><strong>Net Balance:</strong> <span id="cb-net-balance" style="color:#dc3545;">P 0.00</span></div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -809,6 +866,156 @@ async function openPayModalEmpty() {
     updatePayTotals();
     syncPayLoanRowRestriction();
     modal.style.display = 'flex';
+}
+
+async function openCheckBalanceModal() {
+    const modal = document.getElementById('check-balance-modal');
+    if (!modal) return;
+    resetCheckBalanceModal();
+    modal.style.display = 'flex';
+    await loadCheckBalanceCustomers();
+}
+
+function resetCheckBalanceModal() {
+    const select = document.getElementById('cb-customer-select');
+    if (select) select.value = '';
+    const status = document.getElementById('cb-status-filter');
+    if (status) status.value = 'all';
+    const tbody = document.getElementById('cb-receipts-body');
+    if (tbody) tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#888;">Select a customer to load data</td></tr>';
+    ['cb-total-receivables','cb-total-payments','cb-unapplied-credit','cb-net-balance'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = 'P 0.00';
+    });
+    document.getElementById('cb-net-balance').style.color = '#dc3545';
+    checkBalanceCustomer = '';
+    checkBalanceData = [];
+}
+
+async function loadCheckBalanceCustomers() {
+    try {
+        const res = await fetch(`${API_BASE_RECEIPTS}/customers`, { headers: getReceiptAuthHeaders() });
+        if (res.ok) {
+            checkBalanceCustomersCache = await res.json();
+            populateCheckBalanceCustomerSelect();
+        }
+    } catch (err) {
+        console.error('Failed to load customers for check balance', err);
+    }
+}
+
+function populateCheckBalanceCustomerSelect() {
+    const select = document.getElementById('cb-customer-select');
+    if (!select) return;
+    const currentValue = select.value;
+    select.innerHTML = '<option value="">-- Select Customer --</option>';
+    checkBalanceCustomersCache.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c;
+        opt.textContent = c;
+        select.appendChild(opt);
+    });
+    if (currentValue && checkBalanceCustomersCache.includes(currentValue)) {
+        select.value = currentValue;
+    }
+}
+
+var checkBalanceCustomersCache = [];
+var checkBalanceCustomer = '';
+var checkBalanceData = [];
+
+function setupCheckBalanceModalEvents() {
+    const select = document.getElementById('cb-customer-select');
+    if (select) {
+        select.addEventListener('change', (e) => {
+            const customer = e.target.value;
+            if (customer) {
+                loadCheckBalanceData(customer);
+            } else {
+                resetCheckBalanceModal();
+            }
+        });
+    }
+    const statusFilter = document.getElementById('cb-status-filter');
+    if (statusFilter) {
+        statusFilter.addEventListener('change', () => {
+            if (checkBalanceCustomer) loadCheckBalanceData(checkBalanceCustomer);
+        });
+    }
+    const closeBtn = document.getElementById('close-check-balance-modal');
+    if (closeBtn) {
+        closeBtn.addEventListener('click', () => {
+            const modal = document.getElementById('check-balance-modal');
+            if (modal) modal.style.display = 'none';
+        });
+    }
+    const modal = document.getElementById('check-balance-modal');
+    if (modal) {
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) modal.style.display = 'none';
+        });
+    }
+}
+
+async function loadCheckBalanceData(customer) {
+    checkBalanceCustomer = customer;
+    const statusFilter = document.getElementById('cb-status-filter');
+    const status = statusFilter ? statusFilter.value : 'all';
+    const tbody = document.getElementById('cb-receipts-body');
+    if (tbody) tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#888;">Loading...</td></tr>';
+    try {
+        const res = await fetch(`${API_BASE_RECEIPTS}/check-balance?customer=${encodeURIComponent(customer)}&status=${status}`, { headers: getReceiptAuthHeaders() });
+        if (!res.ok) throw new Error('Failed to load check balance data');
+        const data = await res.json();
+        checkBalanceData = data.receipts || [];
+        renderCheckBalanceTable();
+        updateCheckBalanceSummary(data.summary);
+    } catch (err) {
+        console.error('Failed to load check balance', err);
+        if (tbody) tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#e74c3c;">Failed to load data</td></tr>';
+    }
+}
+
+function renderCheckBalanceTable() {
+    const tbody = document.getElementById('cb-receipts-body');
+    if (!tbody) return;
+    const fmt = (n) => 'P ' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const statusFilter = document.getElementById('cb-status-filter');
+    const status = statusFilter ? statusFilter.value : 'all';
+    let filtered = checkBalanceData;
+    if (status !== 'all') {
+        filtered = checkBalanceData.filter(r => r.status === status);
+    }
+    if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#888;">No receipts found</td></tr>';
+        return;
+    }
+    tbody.innerHTML = filtered.map(r => `
+        <tr>
+            <td>${r.si_number || '-'}</td>
+            <td>${r.date ? new Date(r.date).toLocaleDateString() : '-'}</td>
+            <td><span style="padding:2px 8px; border-radius:4px; font-size:12px; background:${r.status==='Paid'?'#d4edda':r.status==='Partial'?'#fff3cd':'#f8d7da'}; color:${r.status==='Paid'?'#155724':r.status==='Partial'?'#856404':'#721c24'};">${r.status}</span></td>
+            <td>${fmt(r.grand_total)}</td>
+            <td>${fmt(r.paid)}</td>
+            <td>${fmt(r.remaining)}</td>
+            <td>${fmt(r.payments)}</td>
+        </tr>
+    `).join('');
+}
+
+function updateCheckBalanceSummary(summary) {
+    const fmt = (n) => 'P ' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const totalRec = document.getElementById('cb-total-receivables');
+    const totalPay = document.getElementById('cb-total-payments');
+    const unappCredit = document.getElementById('cb-unapplied-credit');
+    const netBal = document.getElementById('cb-net-balance');
+    if (totalRec) totalRec.textContent = fmt(summary.total_receivables);
+    if (totalPay) totalPay.textContent = fmt(summary.total_payments);
+    if (unappCredit) unappCredit.textContent = fmt(summary.unapplied_credit);
+    if (netBal) {
+        netBal.textContent = fmt(summary.net_balance);
+        netBal.style.color = summary.net_balance <= 0 ? '#28a745' : '#dc3545';
+    }
 }
 
 async function loadPayBankAccounts() {
@@ -1391,8 +1598,9 @@ function initializeReceiptModal() {
         render(contentArea);
         initializeReceiptModal();
         applyReceiptRoleVisibility();
+        setupCheckBalanceModalEvents();
         
-const payItemsBody = document.getElementById('pay-items-body');
+        const payItemsBody = document.getElementById('pay-items-body');
         if (payItemsBody) {
             payItemsBody.addEventListener('input', (e) => {
                 if (e.target.classList.contains('pay-amount')) {
@@ -1484,6 +1692,12 @@ const payItemsBody = document.getElementById('pay-items-body');
                 await openPayModalEmpty();
                 const search = document.getElementById('pay-add-si-search');
                 if (search) search.focus();
+            });
+        }
+        const checkBalanceBtn = document.getElementById('check-balance-btn');
+        if (checkBalanceBtn) {
+            checkBalanceBtn.addEventListener('click', async () => {
+                await openCheckBalanceModal();
             });
         }
         const closePayBtn = document.getElementById('close-pay-modal');

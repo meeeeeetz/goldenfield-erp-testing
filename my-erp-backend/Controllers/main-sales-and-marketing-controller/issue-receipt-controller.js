@@ -1304,6 +1304,77 @@ class ReceiptIssueController {
             doc.on('error', reject);
         });
     }
+
+    async getCustomerList() {
+        const receiptCustomers = await this.db.query(`
+            SELECT DISTINCT TRIM(customer) AS customer
+            FROM receipt_issue_summaries
+            WHERE customer IS NOT NULL AND TRIM(customer) <> ''
+        `);
+        const listCustomers = await this.db.query(`
+            SELECT DISTINCT TRIM(company) AS customer
+            FROM customer_list
+            WHERE company IS NOT NULL AND TRIM(company) <> ''
+              AND status = 'Active'
+        `);
+        const combined = new Set();
+        receiptCustomers.rows.forEach(r => combined.add(r.customer));
+        listCustomers.rows.forEach(r => combined.add(r.customer));
+        return Array.from(combined).sort();
+    }
+
+    async getCheckBalance(customer, status) {
+        const statusFilter = status && status !== 'all' ? "AND status = $2" : "";
+        const params = statusFilter ? [customer, status] : [customer];
+
+        const receiptsRes = await this.db.query(`
+            SELECT ris.si_number, ris.date, ris.grand_total, ris.status,
+                   COALESCE(SUM(rpa.allocated_amount), 0) AS paid,
+                   GREATEST(ris.grand_total - COALESCE(SUM(rpa.allocated_amount), 0), 0) AS remaining
+            FROM receipt_issue_summaries ris
+            LEFT JOIN receipt_payment_allocations rpa ON ris.si_number = rpa.receipt_si_number
+            WHERE TRIM(ris.customer) = $1 ${statusFilter}
+            GROUP BY ris.si_number, ris.date, ris.grand_total, ris.status
+            ORDER BY ris.date ASC, ris.si_number ASC
+        `, params);
+
+        const receipts = receiptsRes.rows.map(r => ({
+            si_number: r.si_number,
+            date: r.date,
+            status: r.status,
+            grand_total: parseFloat(r.grand_total),
+            paid: parseFloat(r.paid),
+            remaining: parseFloat(r.remaining),
+            payments: parseFloat(r.paid)
+        }));
+
+        const paymentsRes = await this.db.query(`
+            SELECT COALESCE(SUM(amount), 0) AS total_payments,
+                   COALESCE(SUM(unapplied_amount), 0) AS unapplied_credit
+            FROM receipt_payments
+            WHERE TRIM(customer) = $1
+        `, [customer]);
+
+        const totalPayments = parseFloat(paymentsRes.rows[0].total_payments);
+        const unappliedCredit = parseFloat(paymentsRes.rows[0].unapplied_credit);
+
+        const totalReceivables = receipts
+            .filter(r => r.status === 'Pending' || r.status === 'Partial')
+            .reduce((sum, r) => sum + r.remaining, 0);
+
+        const netBalance = totalReceivables - unappliedCredit;
+
+        return {
+            receipts,
+            summary: {
+                total_receivables: totalReceivables,
+                total_payments: totalPayments,
+                unapplied_credit: unappliedCredit,
+                net_balance: netBalance
+            }
+        };
+    }
 }
+
 
 module.exports = ReceiptIssueController;

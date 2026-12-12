@@ -117,6 +117,28 @@ router.get('/pending-receivables', async (req, res) => {
   }
 });
 
+router.get('/customers', async (req, res) => {
+  try {
+    const customers = await controller.getCustomerList();
+    res.json(customers);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.get('/check-balance', async (req, res) => {
+  try {
+    const { customer, status } = req.query;
+    if (!customer) {
+      return res.status(400).json({ error: 'Customer is required' });
+    }
+    const result = await controller.getCheckBalance(customer, status || 'all');
+    res.json(result);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 router.patch('/:siNumber/void', async (req, res) => {
   try {
     const success = await controller.voidReceipt(req.params.siNumber);
