@@ -1795,7 +1795,19 @@ ModuleComponents['purchasing-egg-tray'] = (container) => {
                 return;
             }
 
-            tbody.innerHTML = pageData.map(order => `
+            tbody.innerHTML = pageData.map(order => {
+                const status = order.status || '-';
+                let statusClass = '';
+                const statusLower = status.toLowerCase();
+                if (statusLower === 'pending') {
+                    statusClass = 'status-badge status-pending';
+                } else if (statusLower === 'partial') {
+                    statusClass = 'status-badge status-partial';
+                } else if (statusLower === 'paid') {
+                    statusClass = 'status-badge status-paid';
+                }
+
+                return `
                 <tr>
                     <td>${order.order_id || '-'}</td>
                     <td>${formatDate(order.date)}</td>
@@ -1812,9 +1824,10 @@ ModuleComponents['purchasing-egg-tray'] = (container) => {
                     <td>${formatDate(order.payment_date)}</td>
                     <td>${order.bank ? order.bank + ' - ' + maskAccountNumber(order.bank_account_number) : (order.payment_source || '-')}</td>
                     <td>${order.check_number || '-'}</td>
-                    <td>${order.status || '-'}</td>
+                    <td><span class="${statusClass}">${status}</span></td>
                 </tr>
-            `).join('');
+                `;
+            }).join('');
         }
 
         function renderEggTrayTransactionsPagePagination() {

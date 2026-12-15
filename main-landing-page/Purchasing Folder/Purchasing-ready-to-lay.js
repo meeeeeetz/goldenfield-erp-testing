@@ -1345,6 +1345,14 @@ ModuleComponents['purchasing-ready-to-lay'] = (container) => {
             return `${y}-${m}-${day}`;
         }
 
+        function getRtlStatusClass(status) {
+            const statusLower = (status || '').toLowerCase();
+            if (statusLower === 'pending') return 'status-badge status-pending';
+            if (statusLower === 'partial') return 'status-badge status-partial';
+            if (statusLower === 'paid') return 'status-badge status-paid';
+            return '';
+        }
+
         async function loadOrderRtlTransactions() {
             const tbody = document.getElementById('rtl-transactions-table-body');
             if (!tbody) return;
@@ -1373,7 +1381,7 @@ ModuleComponents['purchasing-ready-to-lay'] = (container) => {
                         <td>${paymentDate}</td>
                         <td>${order.payment_source || ''}</td>
                         <td>${order.check_number || ''}</td>
-                        <td>${order.status || ''}</td>
+                        <td><span class="${getRtlStatusClass(order.status)}">${order.status || ''}</span></td>
                         <td style="text-align: center;">
                             <button onclick="deleteOrderRtl('${order.order_id}')" style="background: none; border: none; cursor: pointer; color: #ef4444; font-size: 18px; font-weight: bold; padding: 4px;" title="Delete">&times;</button>
                         </td>
@@ -1413,7 +1421,7 @@ ModuleComponents['purchasing-ready-to-lay'] = (container) => {
                         <td>${repayment.bank_source || ''}</td>
                         <td>${repayment.check_number || ''}</td>
                         <td>${date}</td>
-                        <td>${repayment.status || ''}</td>
+                        <td><span class="${getRtlStatusClass(repayment.status)}">${repayment.status || ''}</span></td>
                         <td style="text-align: center;">
                             <button onclick="deleteRtlPayment('${repayment.repayment_id}')" style="background: none; border: none; cursor: pointer; color: #ef4444; font-size: 18px; font-weight: bold; padding: 4px;" title="Delete">&times;</button>
                         </td>

@@ -34,6 +34,15 @@ router.get('/next-id', async (req, res) => {
     }
 });
 
+router.get('/stats/outstanding-balance', async (req, res) => {
+    try {
+        const outstandingBalance = await controller.getOutstandingBalance();
+        res.json({ outstanding_balance: outstandingBalance });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
 router.get('/:id', async (req, res) => {
     try {
         const order = await controller.getOrderByCode(req.params.id);

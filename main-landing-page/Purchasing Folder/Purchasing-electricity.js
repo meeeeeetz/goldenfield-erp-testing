@@ -781,7 +781,19 @@ function renderElectricBillsTable() {
     const end = start + ELECTRIC_BILLS_PER_PAGE;
     const pageData = filtered.slice(start, end);
     
-    let renderedRows = pageData.map(bill => `
+    let renderedRows = pageData.map(bill => {
+        const status = bill.status || '-';
+        let statusClass = '';
+        const statusLower = status.toLowerCase();
+        if (statusLower === 'pending') {
+            statusClass = 'status-badge status-pending';
+        } else if (statusLower === 'partial') {
+            statusClass = 'status-badge status-partial';
+        } else if (statusLower === 'paid') {
+            statusClass = 'status-badge status-paid';
+        }
+
+        return `
         <tr>
             <td>${bill.electric_bill_id || '-'}</td>
             <td>${formatDate(bill.date)}</td>
@@ -791,7 +803,7 @@ function renderElectricBillsTable() {
             <td>${bill.kwh || '-'}</td>
             <td>${bill.rate_per_kwh || '-'}</td>
             <td>₱${Number(bill.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-            <td>${bill.status || '-'}</td>
+            <td><span class="${statusClass}">${status}</span></td>
             <td>${bill.created_by_name || '-'}</td>
             <td><span class="photo-icon-wrap" data-receipt-path="${bill.file_url || ''}" data-bill-id="${bill.electric_bill_id || ''}" onclick="window._electricPhotoClick && window._electricPhotoClick(this)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="${bill.file_url ? '#D4AF37' : '#800000'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="M21 15l-5-5L5 21"></path></svg></span></td>
             <td>
@@ -803,7 +815,8 @@ function renderElectricBillsTable() {
             <td>${bill.bank_code ? bill.bank_code + ' - ' + maskAccountNumber(bill.bank_account_number) : (bill.payment_source || '-')}</td>
             <td>${bill.check_number || '-'}</td>
         </tr>
-    `).join('');
+        `;
+    }).join('');
     
     const emptyRowsNeeded = ELECTRIC_BILLS_PER_PAGE - pageData.length;
     for (let i = 0; i < emptyRowsNeeded; i++) {

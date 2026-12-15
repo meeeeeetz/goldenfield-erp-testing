@@ -42,7 +42,7 @@ ModuleComponents['purchasing-veterinary-supplies'] = (container) => {
                             <h3>Outstanding Balance</h3>
                             <p class="card-sub-label">Balance to Suppliers</p>
                             <div class="card-value-row">
-                                <div class="card-value">P 0.00</div>
+                                <div class="card-value" id="vet-outstanding-balance">P 0.00</div>
                             </div>
                         </div>
                     </div>
@@ -3656,6 +3656,24 @@ ModuleComponents['purchasing-veterinary-supplies'] = (container) => {
         var currentVetTransactionsPageNum = 1;
         var vetTransactionsPerPage = 10;
 
+        async function loadVetOutstandingBalance() {
+            const outstandingBalanceEl = document.getElementById('vet-outstanding-balance');
+            if (!outstandingBalanceEl) return;
+
+            try {
+                const res = await fetch(API_BASE_VET_ORDERS + '/stats/outstanding-balance', {
+                    headers: { 'Authorization': `Bearer ${localStorage.getItem('goldenfield_auth_token')}` }
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    const balance = Number(data.outstanding_balance || 0);
+                    outstandingBalanceEl.textContent = 'P ' + balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                }
+            } catch (err) {
+                console.error('Failed to load outstanding balance', err);
+            }
+        }
+
         async function loadVetTransactionsPage() {
             const tbody = document.getElementById('vet-transactions-page-table-body');
             if (!tbody) return;
@@ -3688,6 +3706,7 @@ ModuleComponents['purchasing-veterinary-supplies'] = (container) => {
                 currentVetTransactionsPageNum = 1;
                 renderVetTransactionsPageTable();
                 renderVetTransactionsPagePagination();
+                loadVetOutstandingBalance();
             } catch (err) {
                 console.error('Failed to load veterinary supplies transactions', err);
                 tbody.innerHTML = '<tr><td colspan="16" style="text-align:center; color: #e74c3c;">Failed to load data</td></tr>';
@@ -3727,7 +3746,19 @@ ModuleComponents['purchasing-veterinary-supplies'] = (container) => {
                 return;
             }
 
-            tbody.innerHTML = pageData.map(order => `
+            tbody.innerHTML = pageData.map(order => {
+                const status = order.status || '-';
+                let statusClass = '';
+                const statusLower = status.toLowerCase();
+                if (statusLower === 'pending') {
+                    statusClass = 'status-badge status-pending';
+                } else if (statusLower === 'partial') {
+                    statusClass = 'status-badge status-partial';
+                } else if (statusLower === 'paid') {
+                    statusClass = 'status-badge status-paid';
+                }
+
+                return `
                 <tr>
                     <td>${order.order_id || '-'}</td>
                     <td>${formatDate(order.date)}</td>
@@ -3740,14 +3771,15 @@ ModuleComponents['purchasing-veterinary-supplies'] = (container) => {
                     <td>${order.free_units || 0}</td>
                     <td>${order.discount || '0%'}</td>
                     <td>P ${formatNumber(order.total_price || 0)}</td>
-                    <td>${order.status || '-'}</td>
+                    <td><span class="${statusClass}">${status}</span></td>
                     <td>${order.file_path && String(order.file_path).trim() ? `<span class="photo-icon-wrap" data-file-path="${order.file_path}" data-order-id="${order.order_id}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#D4AF37" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="M21 15l-5-5L5 21"></path></svg></span>` : `<span class="photo-icon-wrap" data-order-id="${order.order_id}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#800000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="M21 15l-5-5L5 21"></path></svg></span>`}</td>
                     <td>${formatDate(order.payment_date)}</td>
                     <td>${(() => { const bank = vetBankAccountsMap[order.payment_source] || vetBankCodeMap[order.payment_source]; return bank ? bank.bank + ' - ' + maskBankAccount(bank.bank_account_number) : (order.payment_source || '-'); })()}</td>
                     <td>${order.check_number || '-'}</td>
                     <td style="text-align: center; color: #e74c3c; font-weight: bold; cursor: pointer; font-size: 20px; padding: 8px;"><span class="delete-vet-transaction-btn" data-order-id="${order.order_id}" style="cursor: pointer;">&times;</span></td>
                 </tr>
-            `).join('');
+                `;
+            }).join('');
         }
 
         function renderVetTransactionsPagePagination() {

@@ -266,17 +266,18 @@ ModuleComponents['sales-receipt-issuance'] = (container) => {
                         <table class="data-table product-table">
                             <thead>
                                 <tr>
-                                    <th class="sortable" data-sort="id">ID <span class="sort-arrow">&#8645;</span></th>
-                                    <th class="sortable" data-sort="payment_date">Payment Date <span class="sort-arrow">&#8645;</span></th>
-                                    <th>Customer</th>
-                                    <th class="sortable" data-sort="amount">Amount <span class="sort-arrow">&#8645;</span></th>
-                                    <th>Recipient Account</th>
-                                    <th>Unapplied Amount</th>
-                                    <th>Discrepancy Amount</th>
+                                    <th class="sortable" data-sort="id" style="text-align:center;">ID <span class="sort-arrow">&#8645;</span></th>
+                                    <th class="sortable" data-sort="payment_date" style="text-align:center;">Payment Date <span class="sort-arrow">&#8645;</span></th>
+                                    <th style="text-align:center;">Customer</th>
+                                    <th class="sortable" data-sort="amount" style="text-align:center;">Amount <span class="sort-arrow">&#8645;</span></th>
+                                    <th style="text-align:center;">Recipient Account</th>
+                                    <th style="text-align:center;">Reconcile</th>
+                                    <th style="text-align:center;">Unapplied Amount</th>
+                                    <th style="text-align:center;">Discrepancy Amount</th>
                                 </tr>
                             </thead>
                             <tbody id="receipt-payments-body">
-                                <tr><td colspan="7">Loading...</td></tr>
+                                <tr><td colspan="8" style="text-align:center;">Loading...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -2599,23 +2600,31 @@ function renderReceiptPage() {
 
         if (filteredData.length === 0) {
             tbody.innerHTML = receiptPaymentsData.length === 0
-                ? '<tr><td colspan="7">No receipt payments yet</td></tr>'
-                : '<tr><td colspan="7" style="text-align:center;">No receipt payments found</td></tr>';
+                ? '<tr><td colspan="8" style="text-align:center;">No receipt payments yet</td></tr>'
+                : '<tr><td colspan="8" style="text-align:center;">No receipt payments found</td></tr>';
             return;
         }
 
         const fmt = (val) => parseFloat(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        tbody.innerHTML = filteredData.map(row => `
+        tbody.innerHTML = filteredData.map(row => {
+            const reconcileStatus = row.reconcile_status || 'Unreconciled';
+            const reconcileLower = reconcileStatus.toLowerCase();
+            const reconcileClass = reconcileLower === 'reconciled' 
+                ? 'reconcile-status reconcile-reconciled' 
+                : 'reconcile-status reconcile-unreconciled';
+            return `
             <tr>
-                <td>${row.id}</td>
-                <td>${formatDateForDisplay(row.payment_date)}</td>
-                <td>${row.customer || ''}</td>
-                <td>${fmt(row.amount)}</td>
-                <td>${row.recipient_account || ''}</td>
-                <td>${fmt(row.unapplied_amount)}</td>
-                <td>${fmt(row.discrepancy_amount)}</td>
+                <td style="text-align:center;">${row.id}</td>
+                <td style="text-align:center;">${formatDateForDisplay(row.payment_date)}</td>
+                <td style="text-align:center;">${row.customer || ''}</td>
+                <td style="text-align:center;">${fmt(row.amount)}</td>
+                <td style="text-align:center;">${row.recipient_account || ''}</td>
+                <td style="text-align: center;"><span class="${reconcileClass}">${reconcileStatus}</span></td>
+                <td style="text-align:center;">${fmt(row.unapplied_amount)}</td>
+                <td style="text-align:center;">${fmt(row.discrepancy_amount)}</td>
             </tr>
-        `).join('');
+            `;
+        }).join('');
     }
 
     async function loadReceiptPaymentAllocations() {

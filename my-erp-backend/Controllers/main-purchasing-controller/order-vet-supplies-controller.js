@@ -155,6 +155,12 @@ class OrderVetSuppliesController {
         return result.rowCount > 0;
     }
 
+    async getOutstandingBalance() {
+        const query = "SELECT COALESCE(SUM(total_price), 0) as outstanding_balance FROM order_vet_supplies WHERE status = 'Pending'";
+        const result = await this.db.query(query);
+        return parseFloat(result.rows[0]?.outstanding_balance || 0);
+    }
+
     async getNextOrderId() {
         const query = "SELECT MAX(CAST(SUBSTRING(order_id FROM '\\d+') AS INTEGER)) as max_num FROM order_vet_supplies";
         const result = await this.db.query(query);

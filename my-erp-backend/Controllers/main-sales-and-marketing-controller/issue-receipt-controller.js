@@ -615,7 +615,7 @@ class ReceiptIssueController {
 
     async getReceiptPayments() {
         const query = `
-            SELECT id, payment_date, customer, amount, recipient_account, unapplied_amount, discrepancy_amount
+            SELECT id, payment_date, customer, amount, recipient_account, unapplied_amount, discrepancy_amount, reconcile_status
             FROM receipt_payments
             ORDER BY payment_date DESC, id DESC
         `;

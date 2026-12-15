@@ -1548,6 +1548,12 @@ body {
     color: #14532d;
 }
 
+.status-partial {
+    border-color: #e67e22;
+    background-color: #fdf2e9;
+    color: #935116;
+}
+
 .reconcile-unreconciled {
     border-color: #e74c3c;
     background-color: #fadbd8;

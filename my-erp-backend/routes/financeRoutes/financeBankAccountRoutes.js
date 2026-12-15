@@ -22,6 +22,15 @@ router.get('/next-id', async (req, res) => {
   }
 });
 
+router.get('/adjusted-cash', async (req, res) => {
+  try {
+    const result = await controller.getAdjustedCash();
+    res.json(result);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 router.get('/:id', async (req, res) => {
   try {
     const account = await controller.getBankAccountById(req.params.id);
@@ -30,6 +39,15 @@ router.get('/:id', async (req, res) => {
     } else {
       res.status(404).json({ error: 'Bank account not found' });
     }
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.get('/adjusted-cash', async (req, res) => {
+  try {
+    const result = await controller.getAdjustedCash();
+    res.json(result);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

@@ -3096,7 +3096,19 @@ ModuleComponents['purchasing-feeds'] = (container) => {
                 return;
             }
 
-            tbody.innerHTML = pageData.map(tx => `
+            tbody.innerHTML = pageData.map(tx => {
+                const status = tx.status || '-';
+                let statusClass = '';
+                const statusLower = status.toLowerCase();
+                if (statusLower === 'pending') {
+                    statusClass = 'status-badge status-pending';
+                } else if (statusLower === 'partial') {
+                    statusClass = 'status-badge status-partial';
+                } else if (statusLower === 'paid') {
+                    statusClass = 'status-badge status-paid';
+                }
+
+                return `
                 <tr>
                     <td>${tx.order_id || '-'}</td>
                     <td>${formatDate(tx.date)}</td>
@@ -3108,7 +3120,7 @@ ModuleComponents['purchasing-feeds'] = (container) => {
                     <td>${tx.unit || '-'}</td>
                     <td>P ${formatNumber(parseFloat(tx.price || 0))}</td>
                     <td>P ${formatNumber(parseFloat(tx.total_price || 0))}</td>
-                    <td>${tx.status || '-'}</td>
+                    <td><span class="${statusClass}">${status}</span></td>
                     <td>${tx.rebate_status || '-'}</td>
                     <td>${!tx.feed_type ? '-' : (tx.receipt_path && String(tx.receipt_path).trim() ? `<span class="photo-icon-wrap" data-receipt-path="${tx.receipt_path}" data-order-id="${tx.order_id}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#D4AF37" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="M21 15l-5-5L5 21"></path></svg></span>` : `<span class="photo-icon-wrap" data-order-id="${tx.order_id}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#800000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="M21 15l-5-5L5 21"></path></svg></span>`)}</td>
                     <td>${formatDate(tx.payment_date)}</td>
@@ -3116,7 +3128,8 @@ ModuleComponents['purchasing-feeds'] = (container) => {
                     <td>${tx.bank_account_number ? maskBankAccount(tx.bank_account_number) : '-'}</td>
                     <td>${tx.check_number || '-'}</td>
                 </tr>
-            `).join('');
+                `;
+            }).join('');
 
             const emptyRows = FEEDS_TRANSACTION_PER_PAGE - pageData.length;
             for (let i = 0; i < emptyRows; i++) {
