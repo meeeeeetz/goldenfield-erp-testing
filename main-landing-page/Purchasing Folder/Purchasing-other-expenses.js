@@ -1137,6 +1137,16 @@ ModuleComponents['purchasing-other-expenses'] = (container) => {
 
             tbody.innerHTML = pageData.map(order => {
                 const hasPhoto = !!order.file_path;
+                const status = order.status || '-';
+                let statusClass = '';
+                const statusLower = status.toLowerCase();
+                if (statusLower === 'pending') {
+                    statusClass = 'status-badge status-pending';
+                } else if (statusLower === 'partial') {
+                    statusClass = 'status-badge status-partial';
+                } else if (statusLower === 'paid') {
+                    statusClass = 'status-badge status-paid';
+                }
                 return `
                     <tr>
                         <td>${order.order_id || '-'}</td>
@@ -1157,7 +1167,7 @@ ModuleComponents['purchasing-other-expenses'] = (container) => {
                         <td>${order.payment_date ? new Date(order.payment_date).toISOString().split('T')[0] : '-'}</td>
                         <td>${order.payment_source || '-'}</td>
                         <td>${order.check_number || '-'}</td>
-                        <td>${order.status || '-'}</td>
+                        <td><span class="${statusClass}">${status}</span></td>
                         <td style="text-align: center;">
                             <button onclick="deleteMiscTransaction('${order.order_id}')" style="background: none; border: none; cursor: pointer; color: #ef4444; font-size: 18px; font-weight: bold; padding: 4px;" title="Delete">&times;</button>
                         </td>
