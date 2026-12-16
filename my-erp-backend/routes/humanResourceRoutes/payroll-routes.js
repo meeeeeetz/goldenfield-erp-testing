@@ -155,6 +155,15 @@ router.get('/totals/monthly-comparison', async (req, res) => {
     }
 });
 
+router.get('/totals/six-month-history', async (req, res) => {
+    try {
+        const history = await controller.getSixMonthSalaryHistory();
+        res.json(history);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
 router.get('/:payrollId/pdf-file', async (req, res) => {
     try {
         const { payrollId } = req.params;

@@ -206,6 +206,19 @@ router.get('/13th-month-batch', async (req, res) => {
     }
 });
 
+router.get('/13th-month/accumulated', async (req, res) => {
+    try {
+        const year = req.query.year;
+        if (!year) {
+            return res.status(400).json({ error: 'Year query parameter is required' });
+        }
+        const result = await controller.getAccumulated13thMonth(year);
+        res.json(result);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
 router.get('/:id', async (req, res) => {
     try {
         const profile = await controller.getProfileById(req.params.id);

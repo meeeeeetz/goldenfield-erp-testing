@@ -153,6 +153,26 @@ router.get('/totals/:year', async (req, res) => {
     }
 });
 
+// Get prorated paid to date for a year
+router.get('/prorated-paid/:year', async (req, res) => {
+    try {
+        const result = await controller.getProratedPaidToDate(parseInt(req.params.year));
+        res.json(result);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Get last year total payouts
+router.get('/last-year-payouts/:year', async (req, res) => {
+    try {
+        const result = await controller.getLastYearTotalPayouts(parseInt(req.params.year));
+        res.json(result);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
 // Delete single record
 router.delete('/:id', async (req, res) => {
     try {

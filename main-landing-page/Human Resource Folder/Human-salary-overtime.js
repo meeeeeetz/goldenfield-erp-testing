@@ -1211,7 +1211,7 @@ if (typeof ModuleComponents === 'undefined') { window.ModuleComponents = {}; }
                     }
 
                     alert(`Overtime log ${overtimeId} approved successfully`);
-                    loadPendingOvertimeLogs();
+                    await loadPendingOvertimeLogs();
                     filterPendingOvertimeLogs();
                     loadOvertimeHistory();
                 } catch (err) {
@@ -1238,7 +1238,7 @@ if (typeof ModuleComponents === 'undefined') { window.ModuleComponents = {}; }
                     }
 
                     alert(`Overtime log ${overtimeId} rejected successfully`);
-                    loadPendingOvertimeLogs();
+                    await loadPendingOvertimeLogs();
                     filterPendingOvertimeLogs();
                     loadOvertimeHistory();
                 } catch (err) {
@@ -1258,6 +1258,7 @@ if (typeof ModuleComponents === 'undefined') { window.ModuleComponents = {}; }
         if (!query) {
             renderPendingOvertimeLogs(allPendingOvertimeLogs);
             applyOvertimeSort();
+            updatePendingOvertimeTotalHours(allPendingOvertimeLogs);
             return;
         }
         const filtered = allPendingOvertimeLogs.filter(log => {
@@ -1266,9 +1267,9 @@ if (typeof ModuleComponents === 'undefined') { window.ModuleComponents = {}; }
             const empId = String(log.employee_id || '').toLowerCase();
             return fullName.includes(query) || formattedDate.includes(query) || empId.includes(query);
         });
-renderPendingOvertimeLogs(filtered);
-            applyOvertimeSort();
-            updatePendingOvertimeTotalHours(filtered);
+        renderPendingOvertimeLogs(filtered);
+        applyOvertimeSort();
+        updatePendingOvertimeTotalHours(filtered);
     }
 
     function updatePendingOvertimeTotalHours(logs) {

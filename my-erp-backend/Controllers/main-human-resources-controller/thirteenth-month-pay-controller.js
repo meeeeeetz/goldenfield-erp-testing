@@ -247,6 +247,46 @@ class ThirteenthMonthPayController {
         return result.rows;
     }
 
+    async getProratedPaidToDate(year) {
+        const query = `
+            SELECT 
+                COALESCE(SUM(thirteenth_month), 0) as total_13th_month,
+                COALESCE(SUM(bonus), 0) as total_bonus,
+                COALESCE(SUM(total_amount), 0) as grand_total,
+                COUNT(*) as count
+            FROM thirteenth_month_pay
+            WHERE year = $1 AND status = 'Paid'
+        `;
+        const result = await this.db.query(query, [year]);
+        const row = result.rows[0] || {};
+        return {
+            total_13th_month: parseFloat(Number(row.total_13th_month).toFixed(2)),
+            total_bonus: parseFloat(Number(row.total_bonus).toFixed(2)),
+            grand_total: parseFloat(Number(row.grand_total).toFixed(2)),
+            count: parseInt(row.count, 10)
+        };
+    }
+
+    async getLastYearTotalPayouts(lastYear) {
+        const query = `
+            SELECT 
+                COALESCE(SUM(thirteenth_month), 0) as total_13th_month,
+                COALESCE(SUM(bonus), 0) as total_bonus,
+                COALESCE(SUM(total_amount), 0) as grand_total,
+                COUNT(*) as count
+            FROM thirteenth_month_pay
+            WHERE year = $1
+        `;
+        const result = await this.db.query(query, [lastYear]);
+        const row = result.rows[0] || {};
+        return {
+            total_13th_month: parseFloat(Number(row.total_13th_month).toFixed(2)),
+            total_bonus: parseFloat(Number(row.total_bonus).toFixed(2)),
+            grand_total: parseFloat(Number(row.grand_total).toFixed(2)),
+            count: parseInt(row.count, 10)
+        };
+    }
+
     async createBatchPayrollFrom13thMonth(batchId, createdBy) {
         const client = await this.db.connect();
         try {

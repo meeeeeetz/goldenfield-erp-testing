@@ -878,26 +878,26 @@ ModuleComponents['hr-13th-month'] = async (container) => {
                 <span class="btn-label">Generate Prorated 13th month</span>
             </button>
         </div>
-        <div class="tracking-cards-row">
+<div class="tracking-cards-row">
             <div class="card tracking-card">
                 <h3>Accumulated 13th month</h3>
                 <p class="card-sub-label">grand total for year end 13th month pay</p>
                 <div class="card-value-row">
-                    <div class="card-value">P 234,567.00</div>
+                    <div class="card-value" id="card-accumulated-13th">P 0.00</div>
                 </div>
             </div>
             <div class="card tracking-card">
                 <h3>Total Prorated Paid-to-date</h3>
                 <p class="card-sub-label">a running total of 13th month that had been paid out early</p>
                 <div class="card-value-row">
-                    <div class="card-value">P 34,500.00</div>
+                    <div class="card-value" id="card-prorated-paid">P 0.00</div>
                 </div>
             </div>
             <div class="card tracking-card">
                 <h3>Last Year 13th month Total payouts</h3>
                 <p class="card-sub-label">total accumulation of last years 13th month prorated and Year end</p>
                 <div class="card-value-row">
-                    <div class="card-value">P 350,000.00</div>
+                    <div class="card-value" id="card-last-year-payouts">P 0.00</div>
                 </div>
             </div>
         </div>
@@ -1147,7 +1147,7 @@ ModuleComponents['hr-13th-month'] = async (container) => {
         });
     }
 
-    // Load 13th Month Pay Transactions from database
+// Load 13th Month Pay Transactions from database
     async function loadThirteenthMonthTransactions() {
         const tbody = document.getElementById('thirteenth-month-transactions-body');
         if (!tbody) return;
@@ -1187,6 +1187,75 @@ ModuleComponents['hr-13th-month'] = async (container) => {
             tbody.innerHTML = '<tr><td colspan="11" style="text-align: center; padding: 20px; color: #ef4444;">Error loading transactions</td></tr>';
         }
     }
+
+    // Load dashboard summary cards
+    async function loadDashboardSummary() {
+        const currentYear = new Date().getFullYear();
+        const lastYear = currentYear - 1;
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+        try {
+            const token = localStorage.getItem('goldenfield_auth_token');
+            console.log('Loading dashboard summary for year:', currentYear, 'token:', token ? 'present' : 'MISSING');
+            
+            console.log('Fetching accumulated...');
+            const accumulatedRes = await fetch(`/api/employee-profiles/13th-month/accumulated?year=${currentYear}`, {
+                headers: { 'Authorization': `Bearer ${token}` },
+                signal: controller.signal
+            });
+            console.log('Accumulated response:', accumulatedRes.status, accumulatedRes.ok);
+            if (accumulatedRes.ok) {
+                const data = await accumulatedRes.json();
+                console.log('Accumulated data:', data);
+                const el = document.getElementById('card-accumulated-13th');
+                if (el) el.textContent = fmtMoney(data.totalAccumulated || 0);
+            } else {
+                console.error('Accumulated failed:', await accumulatedRes.text());
+            }
+
+            console.log('Fetching prorated...');
+            const proratedRes = await fetch(`/api/thirteenth-month-pay/prorated-paid/${currentYear}`, {
+                headers: { 'Authorization': `Bearer ${token}` },
+                signal: controller.signal
+            });
+            console.log('Prorated response:', proratedRes.status, proratedRes.ok);
+            if (proratedRes.ok) {
+                const data = await proratedRes.json();
+                console.log('Prorated data:', data);
+                const el = document.getElementById('card-prorated-paid');
+                if (el) el.textContent = fmtMoney(data.grand_total || 0);
+            } else {
+                console.error('Prorated failed:', await proratedRes.text());
+            }
+
+            console.log('Fetching last year...');
+            const lastYearRes = await fetch(`/api/thirteenth-month-pay/last-year-payouts/${lastYear}`, {
+                headers: { 'Authorization': `Bearer ${token}` },
+                signal: controller.signal
+            });
+            console.log('Last year response:', lastYearRes.status, lastYearRes.ok);
+            if (lastYearRes.ok) {
+                const data = await lastYearRes.json();
+                console.log('Last year data:', data);
+                const el = document.getElementById('card-last-year-payouts');
+                if (el) el.textContent = fmtMoney(data.grand_total || 0);
+            } else {
+                console.error('Last year failed:', await lastYearRes.text());
+            }
+        } catch (err) {
+            console.error('Failed to load dashboard summary:', err.name, err.message);
+        } finally {
+            clearTimeout(timeoutId);
+        }
+    }
+
+    // Load dashboard after rendering
+    loadDashboardSummary();
+
+    // Load 13th Month Pay Transactions from database
+    loadThirteenthMonthTransactions();
 
 };
 

@@ -194,6 +194,48 @@ class PayrollController {
         };
     }
 
+    async getSixMonthSalaryHistory() {
+        const now = new Date();
+        const currentYear = now.getFullYear();
+        const currentMonth = now.getMonth();
+
+        const months = [];
+        for (let i = 5; i >= 0; i--) {
+            let month = currentMonth - i;
+            let year = currentYear;
+            while (month < 0) {
+                month += 12;
+                year -= 1;
+            }
+            months.push({ year, month: month + 1 });
+        }
+
+        const results = [];
+        for (const m of months) {
+            const monthStart = new Date(m.year, m.month - 1, 1);
+            const monthEnd = new Date(m.year, m.month, 0, 23, 59, 59, 999);
+            
+            const query = `
+                SELECT COALESCE(SUM(net_pay), 0) as total_net_pay
+                FROM payroll
+                WHERE date_start >= $1 AND date_end <= $2
+            `;
+            const result = await this.db.query(query, [monthStart, monthEnd]);
+            const netPay = parseFloat(result.rows[0].total_net_pay) || 0;
+            
+            const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            results.push({
+                year: m.year,
+                month: m.month,
+                monthName: monthNames[m.month - 1],
+                netPay,
+                isCurrentMonth: (m.year === currentYear && m.month === currentMonth + 1)
+            });
+        }
+
+        return results;
+    }
+
     async addPayroll(payrollData) {
         const { employee_id, date_start, date_end, total_days_worked, total_overtime_hours, total_allowance, total_leaves_usage, regular_holiday, special_holiday, total_income_tax, total_sss_payment, total_sss_loan_payment, total_philhealth_payment, total_pagibig_payment, total_pagibig_loan_payment, total_cash_loan_deductions, starting_cash_loan, ending_cash_loan, total_losses_damages, starting_losses_damages, ending_losses_damages, net_pay, status, gross_pay, gross_deduction } = payrollData;
         const query = `

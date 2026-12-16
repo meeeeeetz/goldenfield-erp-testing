@@ -532,6 +532,18 @@ function loadModule(tabId) {
             delete window.__hr13thCleanup;
         }
     }
+    
+    // Cleanup salary module if leaving it
+    if (previousTab === 'hr-salary' && tabId !== 'hr-salary') {
+        if (typeof window.__hrSalaryCleanup === 'function') {
+            try {
+                window.__hrSalaryCleanup();
+            } catch (e) {
+                console.warn('Salary cleanup error:', e);
+            }
+            delete window.__hrSalaryCleanup;
+        }
+    }
 
     loadQueue.push({ tabId, path: scriptPath, loadId: moduleLoadId });
     drainQueue();

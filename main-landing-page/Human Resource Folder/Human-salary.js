@@ -1,6 +1,14 @@
 // v2026-09-03-001: batch payroll print preview + final confirm flow
 if (typeof ModuleComponents === 'undefined') { window.ModuleComponents = {}; }
 
+// Salary module cleanup function
+window.cleanupHrSalaryModule = window.cleanupHrSalaryModule || function cleanupHrSalaryModule() {
+    if (window.salaryDeptAbortController) {
+        window.salaryDeptAbortController.abort();
+        window.salaryDeptAbortController = null;
+    }
+};
+
 ModuleComponents['hr-salary'] = (container) => {
     container.innerHTML = `
         <div id="salary-computation-view" style="display:none;">
@@ -269,33 +277,8 @@ ModuleComponents['hr-salary'] = (container) => {
             <div class="card graph-placeholder salary-history-card">
                 <h3>6 months Salary History</h3>
                 <div class="chart-wrap">
-                    <svg viewBox="0 0 760 360" class="egg-price-chart salary-line-chart" preserveAspectRatio="xMidYMid meet">
-                        <line x1="70" y1="20" x2="70" y2="310" stroke="#D6D6D6" stroke-width="1"></line>
-                        <line x1="70" y1="310" x2="730" y2="310" stroke="#D6D6D6" stroke-width="1"></line>
-                        <line x1="70" y1="252" x2="730" y2="252" stroke="#D6D6D6" stroke-width="1"></line>
-                        <line x1="70" y1="194" x2="730" y2="194" stroke="#D6D6D6" stroke-width="1"></line>
-                        <line x1="70" y1="136" x2="730" y2="136" stroke="#D6D6D6" stroke-width="1"></line>
-                        <line x1="70" y1="78" x2="730" y2="78" stroke="#D6D6D6" stroke-width="1"></line>
-                        <line x1="70" y1="20" x2="730" y2="20" stroke="#D6D6D6" stroke-width="1"></line>
-                        <text x="60" y="315" text-anchor="end" font-size="11" fill="#555">0</text>
-                        <text x="60" y="256" text-anchor="end" font-size="11" fill="#555">70k</text>
-                        <text x="60" y="198" text-anchor="end" font-size="11" fill="#555">140k</text>
-                        <text x="60" y="140" text-anchor="end" font-size="11" fill="#555">210k</text>
-                        <text x="60" y="82" text-anchor="end" font-size="11" fill="#555">280k</text>
-                        <text x="60" y="24" text-anchor="end" font-size="11" fill="#555">350k</text>
-                        <text x="114" y="335" text-anchor="middle" font-size="11" fill="#555">Feb</text>
-                        <text x="234" y="335" text-anchor="middle" font-size="11" fill="#555">Mar</text>
-                        <text x="354" y="335" text-anchor="middle" font-size="11" fill="#555">Apr</text>
-                        <text x="474" y="335" text-anchor="middle" font-size="11" fill="#555">May</text>
-                        <text x="594" y="335" text-anchor="middle" font-size="11" fill="#555">Jun</text>
-                        <text x="714" y="335" text-anchor="middle" font-size="11" fill="#555">Jul</text>
-                        <polyline points="114,199 234,58 334,103 466,126 598,264 730,227" fill="none" stroke="#a88805" stroke-width="3"></polyline>
-                        <circle cx="114" cy="199" r="5" fill="#a88805"></circle>
-                        <circle cx="234" cy="58" r="5" fill="#a88805"></circle>
-                        <circle cx="334" cy="103" r="5" fill="#a88805"></circle>
-                        <circle cx="466" cy="126" r="5" fill="#a88805"></circle>
-                        <circle cx="598" cy="264" r="5" fill="#a88805"></circle>
-                        <circle cx="730" cy="227" r="5" fill="#a88805"></circle>
+                    <svg viewBox="0 0 760 360" class="egg-price-chart salary-line-chart" preserveAspectRatio="xMidYMid meet" id="salary-history-chart">
+                        <!-- Grid lines and axes will be rendered dynamically -->
                     </svg>
                 </div>
             </div>
@@ -2573,6 +2556,98 @@ function initializeModule(contentArea) {
         }
     }
 
+    async function loadSalaryHistoryChart() {
+        const chart = document.getElementById('salary-history-chart');
+        if (!chart) return;
+
+        try {
+            const res = await fetch('/api/payroll/totals/six-month-history', {
+                headers: { 'Authorization': `Bearer ${localStorage.getItem('goldenfield_auth_token')}` }
+            });
+            if (!res.ok) throw new Error('Failed to load salary history');
+            const data = await res.json();
+
+            if (!data || data.length === 0) {
+                chart.innerHTML = '<text x="380" y="180" text-anchor="middle" font-size="14" fill="#999">No salary data available</text>';
+                return;
+            }
+
+            renderSalaryHistoryChart(chart, data);
+        } catch (err) {
+            console.error('Failed to load salary history chart:', err);
+            chart.innerHTML = '<text x="380" y="180" text-anchor="middle" font-size="14" fill="#dc3545">Failed to load chart</text>';
+        }
+    }
+
+    function renderSalaryHistoryChart(svg, data) {
+        const width = 760;
+        const height = 360;
+        const marginLeft = 70;
+        const marginRight = 30;
+        const marginTop = 20;
+        const marginBottom = 50;
+        const chartWidth = width - marginLeft - marginRight;
+        const chartHeight = height - marginTop - marginBottom;
+
+        const values = data.map(d => d.netPay);
+        const maxValue = Math.max(...values, 1);
+        const minValue = 0;
+
+        const stepCount = 5;
+        const stepValue = maxValue / stepCount;
+
+        const formatValue = (val) => {
+            if (val >= 1000000) return (val / 1000000).toFixed(1) + 'M';
+            if (val >= 1000) return (val / 1000).toFixed(0) + 'k';
+            return val.toString();
+        };
+
+        const getY = (value) => {
+            return marginTop + chartHeight - (value / maxValue) * chartHeight;
+        };
+
+        const getX = (index) => {
+            return marginLeft + (index / (data.length - 1)) * chartWidth;
+        };
+
+        let html = '';
+
+        // Y-axis grid lines and labels
+        for (let i = 0; i <= stepCount; i++) {
+            const value = maxValue - (stepValue * i);
+            const y = marginTop + (stepValue * i / maxValue) * chartHeight;
+            html += `<line x1="${marginLeft}" y1="${y}" x2="${width - marginRight}" y2="${y}" stroke="#D6D6D6" stroke-width="1"></line>`;
+            html += `<text x="${marginLeft - 10}" y="${y + 4}" text-anchor="end" font-size="11" fill="#555">${formatValue(value)}</text>`;
+        }
+
+        // X-axis
+        html += `<line x1="${marginLeft}" y1="${height - marginBottom}" x2="${width - marginRight}" y2="${height - marginBottom}" stroke="#D6D6D6" stroke-width="1"></line>`;
+        html += `<line x1="${marginLeft}" y1="${marginTop}" x2="${marginLeft}" y2="${height - marginBottom}" stroke="#D6D6D6" stroke-width="1"></line>`;
+
+        // X-axis labels and vertical grid lines
+        data.forEach((d, i) => {
+            const x = getX(i);
+            html += `<line x1="${x}" y1="${marginTop}" x2="${x}" y2="${height - marginBottom}" stroke="#D6D6D6" stroke-width="1" stroke-dasharray="2,2" opacity="0.5"></line>`;
+            html += `<text x="${x}" y="${height - marginBottom + 20}" text-anchor="middle" font-size="11" fill="#555">${d.monthName}</text>`;
+        });
+
+        // Line path
+        const points = data.map((d, i) => `${getX(i)},${getY(d.netPay)}`).join(' ');
+        html += `<polyline points="${points}" fill="none" stroke="#a88805" stroke-width="3"></polyline>`;
+
+        // Data points
+        data.forEach((d, i) => {
+            const x = getX(i);
+            const y = getY(d.netPay);
+            const isCurrent = d.isCurrentMonth;
+            html += `<circle cx="${x}" cy="${y}" r="${isCurrent ? 6 : 5}" fill="${isCurrent ? '#dc3545' : '#a88805'}" stroke="#fff" stroke-width="2"></circle>`;
+            // Value label above point
+            html += `<text x="${x}" y="${y - 10}" text-anchor="middle" font-size="10" fill="#333" font-weight="600">${formatValue(d.netPay)}</text>`;
+        });
+
+        svg.innerHTML = html;
+    }
+
     const SALARY_DEPT_COLORS = ['#e74c3c', '#e67e22', '#2ecc71', '#3498db', '#9b59b6', '#1abc9c', '#f39c12', '#34495e', '#16a085', '#c0392b'];
 
     const loadSalaryByDepartment = async () => {
@@ -2597,8 +2672,24 @@ function initializeModule(contentArea) {
             legend.innerHTML = '';
         };
 
+        // Abort previous request if any
+        if (window.salaryDeptAbortController) {
+            window.salaryDeptAbortController.abort();
+        }
+        window.salaryDeptAbortController = new AbortController();
+        const signal = window.salaryDeptAbortController.signal;
+
+        // Timeout after 10 seconds
+        const timeoutId = setTimeout(() => {
+            window.salaryDeptAbortController.abort();
+        }, 10000);
+
         try {
-            const res = await fetch(`/api/salary-computation/totals/by-department?date_from=${from}&date_to=${to}`);
+            const res = await fetch(`/api/salary-computation/totals/by-department?date_from=${from}&date_to=${to}`, {
+                signal,
+                headers: { 'Authorization': `Bearer ${localStorage.getItem('goldenfield_auth_token')}` }
+            });
+            clearTimeout(timeoutId);
             if (!res.ok) throw new Error('Failed to load salary by department');
             const data = await res.json();
             const departments = Array.isArray(data?.departments) ? data.departments : [];
@@ -2637,6 +2728,11 @@ function initializeModule(contentArea) {
                 </span>`;
             }).join('');
         } catch (err) {
+            clearTimeout(timeoutId);
+            if (err.name === 'AbortError') {
+                console.log('Salary by department load aborted');
+                return;
+            }
             console.error('Failed to load salary by department:', err);
             showEmpty();
         }
@@ -2647,6 +2743,7 @@ function initializeModule(contentArea) {
     loadYearlyHolidays();
     loadMonthlySalaryComparison();
     loadSalaryByDepartment();
+    loadSalaryHistoryChart();
 
     document.addEventListener('click', (e) => {
         const btn = e.target.closest('.view-payslip-btn');
@@ -2833,6 +2930,7 @@ function initializeModule(contentArea) {
                 await loadBatchPayrolls();
                 await loadSalaryHistory();
                 await loadMonthlySalaryComparison();
+                await loadSalaryHistoryChart();
                 pendingBatchConfirmData = null;
                 batchPrint.batchPrintSummaryPrinted = false;
                 batchPrint.batchPrintAcknowledgementPrinted = false;
@@ -2911,6 +3009,7 @@ function initializeModule(contentArea) {
     loadMonthlySalaryComparison();
     loadBatchPayrolls();
     loadSalaryByDepartment();
+    loadSalaryHistoryChart();
 
     const batchPayrollTbody = document.getElementById('batch-payroll-tbody');
     if (batchPayrollTbody) {
@@ -3607,4 +3706,7 @@ function initializeModule(contentArea) {
             alert('Failed to download template');
         }
     }
+
+    // Register cleanup function for when leaving the salary tab
+    window.__hrSalaryCleanup = window.cleanupHrSalaryModule;
 }
