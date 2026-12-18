@@ -297,32 +297,29 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                         </div>
                     </div>
                 </div>
-                <div class="vet-bottom-row-2">
+                <div class="vet-bottom-row-2" style="grid-template-columns: 1fr;">
                     <div class="card graph-placeholder vet-tracking-card">
-                        <h3>mass Vaccination Schedule</h3>
+                        <h3>Mass Vaccination Schedule</h3>
                         <div class="table-wrap">
-                            <table class="data-table product-table">
+                            <table class="data-table product-table" id="mass-vacc-schedule-table">
                                 <thead>
                                     <tr>
                                         <th>Date</th>
-                                        <th>Vaccine type</th>
+                                        <th>Building</th>
+                                        <th>Vaccine</th>
+                                        <th>Qty</th>
+                                        <th>Unit</th>
+                                        <th>Water (Liters)</th>
+                                        <th>Blue (Pcs)</th>
+                                        <th>Time (Finish Mixing)</th>
+                                        <th>Time (at the End)</th>
+                                        <th>Time (Empty)</th>
+                                        <th>Total Time Start to Finish</th>
+                                        <th>Action</th>
                                     </tr>
                                 </thead>
-                                <tbody>
-                                    <tr><td>2026-07-15</td><td>Newcastle Disease</td></tr>
-                                    <tr><td>2026-07-22</td><td>Infectious Bronchitis</td></tr>
-                                    <tr><td>2026-07-29</td><td>Marek's Disease</td></tr>
-                                    <tr><td>2026-08-05</td><td>Avian Influenza</td></tr>
-                                    <tr><td>2026-08-12</td><td>Gumboro</td></tr>
-                                </tbody>
+                                <tbody id="mass-vacc-schedule-body"></tbody>
                             </table>
-                        </div>
-                        <div class="pagination">
-                            <button class="page-btn">&laquo; 1st</button>
-                            <button class="page-btn">&laquo; Prev</button>
-                            <button class="page-btn active">1</button>
-                            <button class="page-btn">Next &raquo;</button>
-                            <button class="page-btn">Last &raquo;</button>
                         </div>
                     </div>
                 </div>
@@ -534,7 +531,117 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                         </div>
                     </div>
                 </div>
+                <div id="mass-vaccination-modal" class="modal hidden">
+                    <div class="modal-content daily-layer-modal" style="width: 98vw !important; max-width: 1900px !important;">
+                        <div class="modal-header-row">
+                            <h3>Mass Vaccination</h3>
+                            <button id="close-mass-vaccination-modal-btn" class="modal-close-btn" title="Close">&times;</button>
+                        </div>
+                        <div class="daily-layer-body" style="padding: 16px 0 0 0; overflow-x: visible !important;">
+                            <div class="modal-field" style="margin-bottom: 12px;">
+                                <label for="mass-vacc-search">Search Active Buildings</label>
+                                <div style="display: flex; gap: 8px; align-items: center;">
+                                    <input type="text" id="mass-vacc-search" class="modal-select" placeholder="Type building name..." style="flex: 1;" />
+                                    <button type="button" id="mass-vacc-add-all" class="btn-primary" style="padding: 6px 14px; font-size: 12px; white-space: nowrap;">Add all Buildings</button>
+                                </div>
+                            </div>
+                            <div id="mass-vacc-search-results" style="max-height: 220px; overflow-y: auto; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; display: none; z-index: 1001; position: relative;"></div>
+                            <div style="margin-top: 14px;">
+                                <div class="table-wrap" style="overflow-x: auto;">
+                                    <table class="data-table product-table" id="mass-vacc-table">
+                                        <thead>
+                                                <tr>
+                                                    <th>Last Vaccination</th>
+                                                    <th>Vaccine</th>
+                                                    <th>Qty</th>
+                                                    <th>Unit</th>
+                                                    <th>Last Water (in Liters)</th>
+                                                    <th>Blue (Pcs)</th>
+                                                    <th>Last Time (Finish Mixing)</th>
+                                                    <th>Last Time (at the End)</th>
+                                                    <th>Last Time (Empty)</th>
+                                                    <th>Gap Weeks</th>
+                                                    <th>Building_name</th>
+                                                    <th>Date</th>
+                                                    <th>Vaccine</th>
+                                                    <th>Qty</th>
+                                                    <th>Unit</th>
+                                                    <th>Water (in Liters)</th>
+                                                    <th>Blue (Pcs)</th>
+                                                    <th>Time (Finish Mixing)</th>
+                                                    <th>Time (at the End)</th>
+                                                    <th>Time (Empty)</th>
+                                                    <th>Action</th>
+                                                </tr>
+                                        </thead>
+                                        <tbody id="mass-vacc-table-body"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            <div class="modal-tab-actions" style="justify-content: flex-end; margin-top: 14px;">
+                                <button id="save-mass-vaccination-btn" class="btn-primary">Save</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
+                <div id="mass-vacc-edit-modal" class="modal hidden">
+                    <div class="modal-content daily-layer-modal" style="width: 900px; max-width: 90vw;">
+                        <div class="modal-header-row">
+                            <h3>Edit Mass Vaccination</h3>
+                            <button id="close-mass-vacc-edit-modal-btn" class="modal-close-btn" title="Close">&times;</button>
+                        </div>
+                        <div class="daily-layer-body" style="padding: 16px;">
+                            <div class="modal-field">
+                                <label>ID</label>
+                                <input type="text" id="edit-mass-vacc-id" class="modal-select" readonly />
+                            </div>
+                            <div class="modal-field">
+                                <label>Building</label>
+                                <input type="text" id="edit-mass-vacc-building" class="modal-select" readonly />
+                            </div>
+                            <div class="modal-field">
+                                <label>Date</label>
+                                <input type="date" id="edit-mass-vacc-date" class="modal-select" />
+                            </div>
+                            <div class="modal-field">
+                                <label>Vaccine</label>
+                                <input type="text" id="edit-mass-vacc-vaccine" class="modal-select" placeholder="Vaccine" />
+                            </div>
+                            <div class="modal-field">
+                                <label>Qty</label>
+                                <input type="text" id="edit-mass-vacc-qty" class="modal-select" placeholder="Qty" />
+                            </div>
+                            <div class="modal-field">
+                                <label>Unit</label>
+                                <input type="text" id="edit-mass-vacc-unit" class="modal-select" placeholder="Unit" />
+                            </div>
+                            <div class="modal-field">
+                                <label>Water (Liters)</label>
+                                <input type="text" id="edit-mass-vacc-water" class="modal-select" placeholder="Water" />
+                            </div>
+                            <div class="modal-field">
+                                <label>Blue (Pcs)</label>
+                                <input type="text" id="edit-mass-vacc-blue" class="modal-select" placeholder="Blue" />
+                            </div>
+                            <div class="modal-field">
+                                <label>Time (Finish Mixing)</label>
+                                <input type="time" id="edit-mass-vacc-time-finish" class="modal-select" />
+                            </div>
+                            <div class="modal-field">
+                                <label>Time (at the End)</label>
+                                <input type="time" id="edit-mass-vacc-time-end" class="modal-select" />
+                            </div>
+                            <div class="modal-field">
+                                <label>Time (Empty)</label>
+                                <input type="time" id="edit-mass-vacc-time-empty" class="modal-select" />
+                            </div>
+                        </div>
+                        <div class="modal-tab-actions" style="justify-content: flex-end; margin-top: 14px;">
+                            <button id="save-mass-vacc-edit-btn" class="btn-primary">Save Changes</button>
+                        </div>
+                    </div>
+                </div>
         `;
 
         document.getElementById('print-monthly-report-btn').onclick = () => {
@@ -826,6 +933,261 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
             uploadBldgModal.classList.remove('hidden');
         };
         document.getElementById('close-upload-bldg-modal-btn').onclick = closeUploadBldgModal;
+
+        const massVaccModal = document.getElementById('mass-vaccination-modal');
+        const closeMassVaccModal = () => massVaccModal.classList.add('hidden');
+        document.getElementById('mass-vaccination-btn').onclick = async () => {
+            document.getElementById('mass-vacc-search').value = '';
+            document.getElementById('mass-vacc-search-results').style.display = 'none';
+            document.getElementById('mass-vacc-table-body').innerHTML = '';
+            massVaccModal.classList.remove('hidden');
+
+            lastVaccCache = {};
+            allActiveBuildings = [];
+            try {
+                const res = await fetch('/api/layer-buildings-reports/buildings/active', { headers: getAuthHeaders() });
+                if (res.ok) {
+                    allActiveBuildings = await res.json();
+                }
+            } catch (e) { console.error('Failed to load active buildings', e); }
+
+            try {
+                for (const b of allActiveBuildings) {
+                    const res = await fetch(`/api/mass-vaccinations/last/${encodeURIComponent(b.building_id)}`, { headers: getAuthHeaders() });
+                    if (res.ok) {
+                        const v = await res.json();
+                        if (v) lastVaccCache[b.building_id] = v;
+                    }
+                }
+            } catch (e) { console.error('Failed to load last vaccinations', e); }
+            loadMassVaccSchedule();
+        };
+        document.getElementById('close-mass-vaccination-modal-btn').onclick = closeMassVaccModal;
+        massVaccModal.onclick = (e) => { if (e.target === massVaccModal) closeMassVaccModal(); };
+
+        let selectedBuildingIds = new Set();
+        let lastVaccCache = {};
+
+        const searchInput = document.getElementById('mass-vacc-search');
+        const resultsBox = document.getElementById('mass-vacc-search-results');
+        const tableBody = document.getElementById('mass-vacc-table-body');
+        let allActiveBuildings = [];
+        (async () => {
+            try {
+                const res = await fetch('/api/layer-buildings-reports/buildings/active', { headers: getAuthHeaders() });
+                if (!res.ok) return;
+                allActiveBuildings = await res.json();
+            } catch (e) {}
+        })();
+        const renderResults = (query) => {
+            const q = query.toLowerCase().trim();
+            const filtered = q ? allActiveBuildings.filter(b => (b.building_name || '').toLowerCase().includes(q)) : allActiveBuildings.slice(0, 20);
+            resultsBox.innerHTML = filtered.length === 0
+                ? '<div style="padding: 8px 12px; color: #64748b; font-size: 13px;">No buildings found</div>'
+                : filtered.map(b => `<div class="mv-item" data-id="${b.building_id}" style="padding: 8px 12px; border-bottom: 1px solid #f1f5f9; cursor: pointer; font-size: 13px; color: #1a1f2e;">${b.building_name}</div>`).join('');
+            resultsBox.style.display = 'block';
+            resultsBox.querySelectorAll('.mv-item').forEach(item => {
+                item.onclick = () => addBuildingToTable(item.dataset.id, item.textContent.trim());
+            });
+        };
+        searchInput.oninput = (e) => renderResults(e.target.value);
+        document.getElementById('mass-vacc-add-all').onclick = () => {
+            allActiveBuildings.forEach(b => addBuildingToTable(b.building_id, b.building_name));
+            resultsBox.style.display = 'none';
+            searchInput.value = '';
+        };
+        const formatDate = (d) => {
+            if (!d) return '';
+            if (typeof d === 'string') return d.slice(0, 10);
+            return d.toISOString().slice(0, 10);
+        };
+
+        const addBuildingToTable = (id, name) => {
+            if (selectedBuildingIds.has(id)) return;
+            selectedBuildingIds.add(id);
+            const last = lastVaccCache[id] || {};
+            const lastDate = formatDate(last.date);
+            const row = document.createElement('tr');
+            row.dataset.id = id;
+            row.innerHTML = `
+                <td>${lastDate || '-'}</td>
+                <td>${last.vaccine || '-'}</td>
+                <td>${last.vaccine_qty || '-'}</td>
+                <td>${last.vaccine_unit || '-'}</td>
+                <td>${last.water || '-'}</td>
+                <td>${last.blue_pcs || '-'}</td>
+                <td>${last.time_finish_mixing || '-'}</td>
+                <td>${last.time_at_the_end || '-'}</td>
+                <td>${last.time_empty || '-'}</td>
+                <td></td>
+                <td style="font-weight: 600; color: #1a1f2e;">${name}</td>
+                <td><input type="date" class="mv-input" /></td>
+                <td><input type="text" class="mv-input" placeholder="Vaccine" /></td>
+                <td><input type="text" class="mv-input" placeholder="Qty" /></td>
+                <td><input type="text" class="mv-input" placeholder="Unit" /></td>
+                <td><input type="text" class="mv-input" placeholder="Water" /></td>
+                <td><input type="text" class="mv-input" placeholder="Blue" /></td>
+                <td><input type="time" class="mv-input" /></td>
+                <td><input type="time" class="mv-input" /></td>
+                <td><input type="time" class="mv-input" /></td>
+                <td><button type="button" class="mv-remove" style="border:none;background:#e74c3c;color:#fff;padding:4px 8px;border-radius:4px;cursor:pointer;font-size:12px;">Remove</button></td>
+            `;
+            const dateInput = row.querySelector('input[type="date"]');
+            const gapCell = row.cells[9];
+            dateInput.oninput = () => {
+                const newDate = dateInput.value;
+                if (!newDate || !lastDate) {
+                    gapCell.textContent = '';
+                    return;
+                }
+                const d1 = new Date(lastDate + 'T00:00:00');
+                const d2 = new Date(newDate + 'T00:00:00');
+                const totalDays = Math.floor(Math.abs(d2 - d1) / (1000 * 60 * 60 * 24));
+                const weeks = Math.floor(totalDays / 7);
+                const days = totalDays % 7;
+                gapCell.textContent = `${weeks} Weeks - ${days} Days`;
+            };
+            row.querySelector('.mv-remove').onclick = () => { selectedBuildingIds.delete(id); row.remove(); };
+            tableBody.appendChild(row);
+            resultsBox.style.display = 'none';
+            searchInput.value = '';
+        };
+        document.getElementById('save-mass-vaccination-btn').onclick = async () => {
+            const rows = Array.from(tableBody.querySelectorAll('tr'));
+            if (rows.length === 0) { alert('Please add at least one building.'); return; }
+            const data = rows.map(r => {
+                const c = r.querySelectorAll('td');
+                return {
+                    building_id: r.dataset.id,
+                    building_name: c[10].textContent.trim(),
+                    date: c[11].querySelector('input').value,
+                    vaccine: c[12].querySelector('input').value || null,
+                    vaccine_qty: c[13].querySelector('input').value || null,
+                    vaccine_unit: c[14].querySelector('input').value || null,
+                    water: c[15].querySelector('input').value || null,
+                    blue_pcs: c[16].querySelector('input').value || null,
+                    time_finish_mixing: c[17].querySelector('input').value || null,
+                    time_at_the_end: c[18].querySelector('input').value || null,
+                    time_empty: c[19].querySelector('input').value || null
+                };
+            });
+            try {
+                const res = await fetch('/api/mass-vaccinations', {
+                    method: 'POST',
+                    headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                if (!res.ok) {
+                    const errData = await res.json().catch(() => ({}));
+                    throw new Error(errData.error || 'Failed to save vaccination');
+                }
+                const saved = await res.json();
+                alert('Mass Vaccination saved successfully');
+                for (const s of saved) {
+                    lastVaccCache[s.building_id] = s;
+                }
+                document.getElementById('mass-vacc-table-body').innerHTML = '';
+                selectedBuildingIds.clear();
+                allActiveBuildings.forEach(b => addBuildingToTable(b.building_id, b.building_name));
+                loadMassVaccSchedule();
+            } catch (err) {
+                console.error('Save vaccination error:', err);
+                alert(err.message || 'Failed to save vaccination');
+            }
+        };
+
+        const editMassVaccModal = document.getElementById('mass-vacc-edit-modal');
+        const closeEditMassVaccModal = () => editMassVaccModal.classList.add('hidden');
+        document.getElementById('close-mass-vacc-edit-modal-btn').onclick = closeEditMassVaccModal;
+        editMassVaccModal.onclick = (e) => { if (e.target === editMassVaccModal) closeEditMassVaccModal(); };
+
+        const computeTotalTime = (timeFinish, timeEmpty) => {
+            if (!timeFinish || !timeEmpty) return '';
+            const [fh, fm] = timeFinish.split(':').map(Number);
+            const [eh, em] = timeEmpty.split(':').map(Number);
+            const finishMin = fh * 60 + fm;
+            const emptyMin = eh * 60 + em;
+            const diff = emptyMin - finishMin;
+            if (diff < 0) return '';
+            const h = Math.floor(diff / 60);
+            const m = diff % 60;
+            return `${h}h ${m}m`;
+        };
+
+        const loadMassVaccSchedule = async () => {
+            try {
+                const res = await fetch('/api/mass-vaccinations', { headers: getAuthHeaders() });
+                if (!res.ok) return;
+                const records = await res.json();
+                const tbody = document.getElementById('mass-vacc-schedule-body');
+                tbody.innerHTML = records.map(rec => {
+                    const totalTime = computeTotalTime(rec.time_finish_mixing, rec.time_empty);
+                    return `
+                        <tr data-id="${rec.id}">
+                            <td>${formatDate(rec.date)}</td>
+                            <td>${rec.building_name || ''}</td>
+                            <td>${rec.vaccine || ''}</td>
+                            <td>${rec.vaccine_qty || ''}</td>
+                            <td>${rec.vaccine_unit || ''}</td>
+                            <td>${rec.water || ''}</td>
+                            <td>${rec.blue_pcs || ''}</td>
+                            <td>${rec.time_finish_mixing || ''}</td>
+                            <td>${rec.time_at_the_end || ''}</td>
+                            <td>${rec.time_empty || ''}</td>
+                            <td>${totalTime}</td>
+                            <td><button type="button" class="btn-edit" style="border:none;background:#3498db;color:#fff;padding:4px 8px;border-radius:4px;cursor:pointer;font-size:12px;">Edit</button></td>
+                        </tr>
+                    `;
+                }).join('');
+                tbody.querySelectorAll('.btn-edit').forEach(btn => {
+                    btn.onclick = () => {
+                        const row = btn.closest('tr');
+                        const id = row.dataset.id;
+                        document.getElementById('edit-mass-vacc-id').value = id;
+                        document.getElementById('edit-mass-vacc-building').value = row.cells[1].textContent.trim();
+                        document.getElementById('edit-mass-vacc-date').value = row.cells[0].textContent.trim();
+                        document.getElementById('edit-mass-vacc-vaccine').value = row.cells[2].textContent.trim();
+                        document.getElementById('edit-mass-vacc-qty').value = row.cells[3].textContent.trim();
+                        document.getElementById('edit-mass-vacc-unit').value = row.cells[4].textContent.trim();
+                        document.getElementById('edit-mass-vacc-water').value = row.cells[5].textContent.trim();
+                        document.getElementById('edit-mass-vacc-blue').value = row.cells[6].textContent.trim();
+                        document.getElementById('edit-mass-vacc-time-finish').value = row.cells[7].textContent.trim();
+                        document.getElementById('edit-mass-vacc-time-end').value = row.cells[8].textContent.trim();
+                        document.getElementById('edit-mass-vacc-time-empty').value = row.cells[9].textContent.trim();
+                        editMassVaccModal.classList.remove('hidden');
+                    };
+                });
+            } catch (e) { console.error('Failed to load mass vacc schedule', e); }
+        };
+
+        document.getElementById('save-mass-vacc-edit-btn').onclick = async () => {
+            const id = document.getElementById('edit-mass-vacc-id').value;
+            const payload = {
+                date: document.getElementById('edit-mass-vacc-date').value || null,
+                vaccine: document.getElementById('edit-mass-vacc-vaccine').value || null,
+                vaccine_qty: document.getElementById('edit-mass-vacc-qty').value || null,
+                vaccine_unit: document.getElementById('edit-mass-vacc-unit').value || null,
+                water: document.getElementById('edit-mass-vacc-water').value || null,
+                blue_pcs: document.getElementById('edit-mass-vacc-blue').value || null,
+                time_finish_mixing: document.getElementById('edit-mass-vacc-time-finish').value || null,
+                time_at_the_end: document.getElementById('edit-mass-vacc-time-end').value || null,
+                time_empty: document.getElementById('edit-mass-vacc-time-empty').value || null
+            };
+            try {
+                const res = await fetch(`/api/mass-vaccinations/${id}`, {
+                    method: 'PUT',
+                    headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!res.ok) throw new Error('Failed to update');
+                closeEditMassVaccModal();
+                loadMassVaccSchedule();
+                alert('Updated successfully');
+            } catch (err) {
+                alert(err.message || 'Failed to update vaccination');
+            }
+        };
+
         document.getElementById('download-template-btn').onclick = () => {
             try {
                 const headers = [
@@ -1047,6 +1409,7 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
             }
         })();
         loadBuildingViewTabs();
+        loadMassVaccSchedule();
     }
 
     function initializeModule(contentArea) {

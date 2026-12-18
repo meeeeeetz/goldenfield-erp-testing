@@ -1061,8 +1061,9 @@ function initializeModule(contentArea) {
     let allEmployeesCache = [];
     let paidTotalsCache = { total_gross_pay: 0, total_net_pay: 0 };
     let paidTotalsByEmployeeCache = {};
+    let thirteenthTotalsByEmployeeCache = {};
 
-    function renderEmployeeCards(employees, page, paidTotals, paidTotalsByEmployee) {
+    function renderEmployeeCards(employees, page, paidTotals, paidTotalsByEmployee, thirteenthTotalsByEmployee) {
         const container = document.getElementById('employee-list-container');
         const loading = document.getElementById('employees-loading');
         const empty = document.getElementById('employees-empty');
@@ -1102,6 +1103,7 @@ function initializeModule(contentArea) {
             const photoUrl = emp.photo_url || (emp.photo_file_name && emp.folder_name ? `/uploads/employee-photos/${encodeURIComponent(emp.folder_name)}/${encodeURIComponent(emp.photo_file_name)}` : null);
 
             const empTotals = paidTotalsByEmployee && paidTotalsByEmployee[emp.employee_id] ? paidTotalsByEmployee[emp.employee_id] : { total_gross_pay: 0, total_net_pay: 0 };
+            const emp13th = thirteenthTotalsByEmployee && thirteenthTotalsByEmployee[emp.employee_id] ? thirteenthTotalsByEmployee[emp.employee_id] : { grand_total: 0 };
 
             return `
                 <div class="employee-card">
@@ -1114,7 +1116,7 @@ function initializeModule(contentArea) {
                         <div class="emp-dept">${department}</div>
                         <div class="emp-start">Date Started: ${dateStarted}</div>
                         <div class="emp-salary">${salaryText}</div>
-                        <div class="emp-accrued">Gross: ${fmt(empTotals.total_gross_pay)} | Net: ${fmt(empTotals.total_net_pay)}</div>
+                        <div class="emp-accrued">Gross: ${fmt(empTotals.total_gross_pay)} | Net: ${fmt(empTotals.total_net_pay)} | 13th Month: ${fmt(emp13th.grand_total)}</div>
                     </div>
                 </div>
             `;
@@ -1147,35 +1149,35 @@ function initializeModule(contentArea) {
             document.getElementById('emp-first-btn')?.addEventListener('click', () => {
                 if (currentEmployeePage !== 1) {
                     currentEmployeePage = 1;
-                    renderEmployeeCards(employees, currentEmployeePage, paidTotalsCache, paidTotalsByEmployeeCache);
+                    renderEmployeeCards(employees, currentEmployeePage, paidTotalsCache, paidTotalsByEmployeeCache, thirteenthTotalsByEmployeeCache);
                 }
             });
 
             document.getElementById('emp-prev-btn')?.addEventListener('click', () => {
                 if (currentPage > 1) {
                     currentEmployeePage = currentPage - 1;
-                    renderEmployeeCards(employees, currentEmployeePage, paidTotalsCache, paidTotalsByEmployeeCache);
+                    renderEmployeeCards(employees, currentEmployeePage, paidTotalsCache, paidTotalsByEmployeeCache, thirteenthTotalsByEmployeeCache);
                 }
             });
 
             document.getElementById('emp-next-btn')?.addEventListener('click', () => {
                 if (currentPage < totalPages) {
                     currentEmployeePage = currentPage + 1;
-                    renderEmployeeCards(employees, currentEmployeePage, paidTotalsCache, paidTotalsByEmployeeCache);
+                    renderEmployeeCards(employees, currentEmployeePage, paidTotalsCache, paidTotalsByEmployeeCache, thirteenthTotalsByEmployeeCache);
                 }
             });
 
             document.getElementById('emp-last-btn')?.addEventListener('click', () => {
                 if (currentEmployeePage !== totalPages) {
                     currentEmployeePage = totalPages;
-                    renderEmployeeCards(employees, currentEmployeePage, paidTotalsCache, paidTotalsByEmployeeCache);
+                    renderEmployeeCards(employees, currentEmployeePage, paidTotalsCache, paidTotalsByEmployeeCache, thirteenthTotalsByEmployeeCache);
                 }
             });
 
             for (let i = startPage; i <= endPage; i++) {
                 document.getElementById(`emp-page-${i}`)?.addEventListener('click', () => {
                     currentEmployeePage = i;
-                    renderEmployeeCards(employees, currentEmployeePage, paidTotalsCache, paidTotalsByEmployeeCache);
+                    renderEmployeeCards(employees, currentEmployeePage, paidTotalsCache, paidTotalsByEmployeeCache, thirteenthTotalsByEmployeeCache);
                 });
             }
         } else if (pagination) {
@@ -1219,10 +1221,11 @@ function initializeModule(contentArea) {
             : '/api/employee-profiles/summary';
 
         try {
-            const [empRes, totalsRes, totalsByEmpRes] = await Promise.all([
+            const [empRes, totalsRes, totalsByEmpRes, thirteenthRes] = await Promise.all([
                 fetch(apiUrl),
                 fetch('/api/payroll/totals/paid'),
-                fetch('/api/payroll/totals/paid/by-employee')
+                fetch('/api/payroll/totals/paid/by-employee'),
+                fetch('/api/thirteenth-month-pay/totals/by-employee')
             ]);
 
             if (!empRes.ok) throw new Error('Failed to load employees');
@@ -1249,7 +1252,21 @@ function initializeModule(contentArea) {
                 paidTotalsByEmployeeCache = paidTotalsByEmployee;
             }
 
-            renderEmployeeCards(employees, 1, paidTotalsCache, paidTotalsByEmployeeCache);
+            let thirteenthTotalsByEmployee = {};
+            if (thirteenthRes.ok) {
+                const rows = await thirteenthRes.json();
+                thirteenthTotalsByEmployee = rows.reduce((acc, row) => {
+                    acc[row.employee_id] = {
+                        total_13th_month: row.total_13th_month || 0,
+                        total_bonus: row.total_bonus || 0,
+                        grand_total: row.grand_total || 0
+                    };
+                    return acc;
+                }, {});
+                thirteenthTotalsByEmployeeCache = thirteenthTotalsByEmployee;
+            }
+
+            renderEmployeeCards(employees, 1, paidTotalsCache, paidTotalsByEmployeeCache, thirteenthTotalsByEmployeeCache);
         } catch (err) {
             console.error('Failed to load employee cards:', err);
             if (container) container.innerHTML = '<div style="padding:20px;color:#64748b;">Failed to load employees.</div>';
@@ -1280,7 +1297,7 @@ function initializeModule(contentArea) {
                   if (container) container.innerHTML = '<div style="padding:20px;color:#64748b;">No employees found.</div>';
                   return;
               }
-                renderEmployeeCards(employees, 1, paidTotalsCache, paidTotalsByEmployeeCache);
+                renderEmployeeCards(employees, 1, paidTotalsCache, paidTotalsByEmployeeCache, thirteenthTotalsByEmployeeCache);
           } catch (err) {
               console.error('Search error:', err);
               if (loading) loading.style.display = 'none';

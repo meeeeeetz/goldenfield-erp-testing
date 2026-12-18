@@ -2779,6 +2779,16 @@ input[type="date"].modal-select {
     background: #fff;
     color: #1a1f2e;
     font-family: inherit;
+    width: 120px;
+}
+
+.mv-input {
+    width: 120px;
+    padding: 8px;
+    border: 1px solid #D6D6D6;
+    border-radius: 6px;
+    font-size: 14px;
+    box-sizing: border-box;
 }
 
 .daily-layer-modal input[type="date"] {
@@ -2789,6 +2799,7 @@ input[type="date"].modal-select {
     background: #fff;
     color: #1a1f2e;
     font-family: inherit;
+    width: 120px;
 }
 
 .daily-layer-modal .drop-zone {

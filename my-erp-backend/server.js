@@ -73,6 +73,7 @@ const shippingPermitRecipientPhotoRoutes = require('./routes/operationRoutes/shi
 const shippingPermitLicensesRoutes = require('./routes/operationRoutes/shipping-permit-licenses-routes');
 const eggProductsRoutes = require('./routes/operationRoutes/egg-products-routes');
 const dailyEggProductionRoutes = require('./routes/operationRoutes/daily-egg-production-routes');
+const massVaccinationRoutes = require('./routes/operationRoutes/mass-vaccination-routes');
 const metzelerPrintRoutes = require('./routes/metzelerRoutes/metzeler-print-routes');
 const turksBranchRoutes = require('./routes/metzelerRoutes/turks-branch-routes');
 const turksEmployeeRoutes = require('./routes/metzelerRoutes/turks-employee-routes');
@@ -138,6 +139,7 @@ app.use('/api/shipping-permit-licenses', shippingPermitLicensesRoutes);
 app.use('/api/egg-products', eggProductsRoutes);
 app.use('/api/daily-egg-production', dailyEggProductionRoutes);
 app.use('/api/metzeler/print/templates', metzelerPrintRoutes);
+app.use('/api/mass-vaccinations', massVaccinationRoutes);
 app.use('/api/metzeler/turks/branches', turksBranchRoutes);
 app.use('/api/metzeler/turks/employees', turksEmployeeRoutes);
 app.use('/api/metzeler/turks/schedules', turksScheduleRoutes);

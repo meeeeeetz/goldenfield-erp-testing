@@ -55,6 +55,7 @@ const pathToModuleMap = {
     '/api/shipping-permit-recipient-papers': 'operations-shipping-permit',
     '/api/shipping-permit-recipient-photo': 'operations-shipping-permit',
     '/api/shipping-permit-licenses': 'operations-shipping-permit',
+    '/api/mass-vaccinations': 'operations-layer-buildings',
     '/api/egg-products': 'operations-egg-inventory',
     '/api/daily-egg-production': 'operations-egg-inventory',
     '/api/electric-bills': 'purchasing-electricity',

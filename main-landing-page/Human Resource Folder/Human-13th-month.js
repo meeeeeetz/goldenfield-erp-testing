@@ -209,9 +209,10 @@ var openGenerate13thModal = async () => {
         const lastYear = currentYear - 1;
         const employeeIds = S.generate13thRows.map(r => r.employeeId).filter(Boolean);
         if (employeeIds.length > 0) {
-            const [lastYearRes, thisYearRes] = await Promise.all([
+            const [lastYearRes, thisYearBatchRes, existingYearRes] = await Promise.all([
                 fetch(`/api/thirteenth-month-pay/year/${encodeURIComponent(lastYear)}`, { signal }),
-                fetch(`/api/employee-profiles/13th-month-batch?employee_ids=${encodeURIComponent(employeeIds.join(','))}&year=${encodeURIComponent(currentYear)}`, { signal })
+                fetch(`/api/employee-profiles/13th-month-batch?employee_ids=${encodeURIComponent(employeeIds.join(','))}&year=${encodeURIComponent(currentYear)}`, { signal }),
+                fetch(`/api/thirteenth-month-pay/year/${encodeURIComponent(currentYear)}`, { signal })
             ]);
             if (lastYearRes.ok) {
                 const lastYearData = await lastYearRes.json();
@@ -227,14 +228,24 @@ var openGenerate13thModal = async () => {
                     }
                 });
             }
-            if (thisYearRes.ok) {
-                const thisYearData = await thisYearRes.json();
+            if (thisYearBatchRes.ok) {
+                const thisYearData = await thisYearBatchRes.json();
                 S.generate13thRows.forEach(row => {
                     if (thisYearData[row.employeeId] !== undefined) {
                         row.amount = Number(thisYearData[row.employeeId]) || 0;
                     }
                 });
             }
+            // Build set of employee IDs that already have records for this year
+            const existingThisYearIds = new Set();
+            if (existingYearRes.ok) {
+                const existingYearData = await existingYearRes.json();
+                (Array.isArray(existingYearData) ? existingYearData : []).forEach(r => {
+                    existingThisYearIds.add(r.employee_id);
+                });
+            }
+            // Exclude employees who already have a 13th month pay record for this year
+            S.generate13thRows = S.generate13thRows.filter(row => !existingThisYearIds.has(row.employeeId));
         }
 
         renderGenerate13thTable();
@@ -310,6 +321,12 @@ var initializeModal = async () => {
     if (S.printGenerate13thBtn) {
         S.printGenerate13thBtn.addEventListener('click', () => {
             openPrintPreviewModal();
+        });
+    }
+
+    if (S.closeGenerate13thModal) {
+        S.closeGenerate13thModal.addEventListener('click', () => {
+            S.generate13thModal.style.display = 'none';
         });
     }
 
@@ -958,32 +975,48 @@ ModuleComponents['hr-13th-month'] = async (container) => {
     // Yield to main thread
     await new Promise(r => setTimeout(r, 0));
     
-    // Step 3: Render transactions card
+// Step 3: Render transactions card
     const transactionPlaceholder = document.getElementById('month13-transaction-card-placeholder');
     if (transactionPlaceholder) {
         transactionPlaceholder.outerHTML = `
             <div class="card graph-placeholder month13-transaction-card">
-                <h3 style="margin: 0 0 12px 0;">13th Month Pay Transactions</h3>
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; margin-bottom: 8px;">
+                    <h3 style="margin: 0;">13th Month Pay Transactions</h3>
+                    <input type="text" id="thirteenth-transaction-search" placeholder="Search Employee ID, Name, Batch ID, Year..." style="margin-left: auto; padding: 8px 12px; border: 1px solid #D6D6D6; border-radius: 6px; font-size: 14px; width: 260px; box-sizing: border-box;">
+                </div>
                 <div class="table-wrap" id="transactions-table-wrap">
                     <table class="data-table product-table" id="thirteenth-month-transactions-table">
                     <thead>
                         <tr>
-                            <th style="text-align: center !important;">Thirteenth Mo ID</th>
-                            <th style="text-align: center !important;">Batch ID</th>
-                            <th style="text-align: center !important;">Employee ID</th>
-                            <th style="text-align: center !important;">Last Name</th>
-                            <th style="text-align: center !important;">First Name</th>
-                            <th style="text-align: center !important;">Year</th>
-                            <th style="text-align: center !important;">Months Worked</th>
-                            <th style="text-align: center !important;">Thirteenth Month</th>
-                            <th style="text-align: center !important;">Bonus</th>
-                            <th style="text-align: center !important;">Total</th>
+                            <th class="sortable" data-sort="id" style="text-align: center !important;">Thirteenth Mo ID <span class="sort-arrow">&#8645;</span></th>
+                            <th class="sortable" data-sort="batch_id" style="text-align: center !important;">Batch ID <span class="sort-arrow">&#8645;</span></th>
+                            <th class="sortable" data-sort="employee_id" style="text-align: center !important;">Employee ID <span class="sort-arrow">&#8645;</span></th>
+                            <th class="sortable" data-sort="last_name" style="text-align: center !important;">Last Name <span class="sort-arrow">&#8645;</span></th>
+                            <th class="sortable" data-sort="first_name" style="text-align: center !important;">First Name <span class="sort-arrow">&#8645;</span></th>
+                            <th class="sortable" data-sort="year" style="text-align: center !important;">Year <span class="sort-arrow">&#8645;</span></th>
+                            <th class="sortable" data-sort="months_worked" style="text-align: center !important;">Months Worked <span class="sort-arrow">&#8645;</span></th>
+                            <th class="sortable" data-sort="thirteenth_month" style="text-align: center !important;">Thirteenth Month <span class="sort-arrow">&#8645;</span></th>
+                            <th class="sortable" data-sort="bonus" style="text-align: center !important;">Bonus <span class="sort-arrow">&#8645;</span></th>
+                            <th class="sortable" data-sort="total_amount" style="text-align: center !important;">Total <span class="sort-arrow">&#8645;</span></th>
                             <th style="text-align: center !important;">Status</th>
                         </tr>
                     </thead>
                     <tbody id="thirteenth-month-transactions-body">
                     </tbody>
                 </table>
+            </div>
+            <div class="pagination" id="thirteenth-transaction-pagination">
+                <button class="page-btn" id="thirteenth-first-btn">&#120992; 1st</button>
+                <button class="page-btn" id="thirteenth-prev-btn">&#8592; Prev</button>
+                <button class="page-btn" id="thirteenth-page-1">1</button>
+                <button class="page-btn" id="thirteenth-page-2">2</button>
+                <button class="page-btn" id="thirteenth-page-3">3</button>
+                <button class="page-btn" id="thirteenth-page-4">4</button>
+                <button class="page-btn" id="thirteenth-page-5">5</button>
+                <button class="page-btn" id="thirteenth-page-6">6</button>
+                <button class="page-btn" id="thirteenth-page-7">7</button>
+                <button class="page-btn" id="thirteenth-next-btn">Next &#8594;</button>
+                <button class="page-btn" id="thirteenth-last-btn">&#120993; Last</button>
             </div>
         </div>`;
     }
@@ -1164,7 +1197,78 @@ ModuleComponents['hr-13th-month'] = async (container) => {
                 return;
             }
             
-            tbody.innerHTML = records.map(record => `
+            // Store records for client-side filtering/sorting
+            window.thirteenthTransactionRecords = records;
+            window.thirteenthTransactionCurrentPage = 1;
+            window.thirteenthTransactionSortState = { col: null, dir: 1 };
+            
+            renderThirteenthTransactionPage();
+            
+        } catch (err) {
+            console.error('Failed to load 13th month transactions:', err);
+            tbody.innerHTML = '<tr><td colspan="11" style="text-align: center; padding: 20px; color: #ef4444;">Error loading transactions</td></tr>';
+        }
+    }
+
+    function renderThirteenthTransactionPage() {
+        const tbody = document.getElementById('thirteenth-month-transactions-body');
+        const pagination = document.getElementById('thirteenth-transaction-pagination');
+        if (!tbody || !pagination) return;
+        
+        let records = window.thirteenthTransactionRecords || [];
+        const searchInput = document.getElementById('thirteenth-transaction-search');
+        const searchTerm = searchInput ? searchInput.value.toLowerCase().trim() : '';
+        
+        // Apply search filter
+        if (searchTerm) {
+            records = records.filter(record => {
+                return (record.id || '').toLowerCase().includes(searchTerm) ||
+                       (record.batch_id || '').toLowerCase().includes(searchTerm) ||
+                       (record.employee_id || '').toLowerCase().includes(searchTerm) ||
+                       (record.last_name || '').toLowerCase().includes(searchTerm) ||
+                       (record.first_name || '').toLowerCase().includes(searchTerm) ||
+                       (record.year || '').toString().includes(searchTerm);
+            });
+        }
+        
+        // Apply sorting
+        const sortState = window.thirteenthTransactionSortState;
+        if (sortState.col) {
+            records.sort((a, b) => {
+                let va = a[sortState.col];
+                let vb = b[sortState.col];
+                
+                if (sortState.col === 'thirteenth_month' || sortState.col === 'bonus' || sortState.col === 'total_amount' || sortState.col === 'months_worked' || sortState.col === 'year') {
+                    va = Number(va) || 0;
+                    vb = Number(vb) || 0;
+                } else {
+                    va = String(va || '').toLowerCase();
+                    vb = String(vb || '').toLowerCase();
+                }
+                
+                if (va < vb) return -1 * sortState.dir;
+                if (va > vb) return 1 * sortState.dir;
+                return 0;
+            });
+        }
+        
+        // Pagination
+        const PER_PAGE = 10;
+        const totalPages = Math.max(1, Math.ceil(records.length / PER_PAGE));
+        let currentPage = window.thirteenthTransactionCurrentPage;
+        
+        if (currentPage > totalPages) {
+            currentPage = totalPages;
+            window.thirteenthTransactionCurrentPage = currentPage;
+        }
+        
+        const start = (currentPage - 1) * PER_PAGE;
+        const pageRecords = records.slice(start, start + PER_PAGE);
+        
+        if (pageRecords.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="11" style="text-align: center; padding: 20px; color: #999;">No transactions found</td></tr>';
+        } else {
+            tbody.innerHTML = pageRecords.map(record => `
                 <tr>
                     <td style="text-align: center;">${record.id || ''}</td>
                     <td style="text-align: center;">${record.batch_id || ''}</td>
@@ -1181,10 +1285,74 @@ ModuleComponents['hr-13th-month'] = async (container) => {
                     </td>
                 </tr>
             `).join('');
-            
-        } catch (err) {
-            console.error('Failed to load 13th month transactions:', err);
-            tbody.innerHTML = '<tr><td colspan="11" style="text-align: center; padding: 20px; color: #ef4444;">Error loading transactions</td></tr>';
+        }
+        
+        // Update sort arrows
+        const txTable = document.getElementById('thirteenth-month-transactions-table');
+        if (txTable && sortState.col) {
+            const activeHeader = txTable.querySelector(`th.sortable[data-sort="${sortState.col}"]`);
+            if (activeHeader) {
+                const arrow = activeHeader.querySelector('.sort-arrow');
+                if (arrow) arrow.textContent = sortState.dir === 1 ? '▲' : '▼';
+            }
+        }
+        
+        // Render pagination controls
+        let html = '';
+        html += `<button class="page-btn" id="thirteenth-first-btn" ${currentPage === 1 ? 'disabled' : ''}>&laquo;&laquo; First</button>`;
+        html += `<button class="page-btn" id="thirteenth-prev-btn" ${currentPage === 1 || totalPages <= 1 ? 'disabled' : ''}>&laquo; Prev</button>`;
+        
+        let startPage = 1;
+        let endPage = totalPages;
+        if (totalPages > 7) {
+            startPage = Math.max(1, currentPage - 3);
+            endPage = Math.min(totalPages, startPage + 6);
+            if (endPage - startPage < 6) {
+                startPage = Math.max(1, endPage - 6);
+            }
+        }
+        for (let i = startPage; i <= endPage; i++) {
+            html += `<button class="page-btn ${i === currentPage ? 'active' : ''}" id="thirteenth-page-${i}">${i}</button>`;
+        }
+        
+        html += `<button class="page-btn" id="thirteenth-next-btn" ${currentPage >= totalPages || totalPages <= 1 ? 'disabled' : ''}>Next &raquo;</button>`;
+        html += `<button class="page-btn" id="thirteenth-last-btn" ${currentPage >= totalPages || totalPages <= 1 ? 'disabled' : ''}>Last &raquo;&raquo;</button>`;
+        
+        pagination.innerHTML = html;
+        
+        // Add pagination click handlers
+        document.getElementById('thirteenth-first-btn')?.addEventListener('click', () => {
+            if (currentPage !== 1 && totalPages > 1) {
+                window.thirteenthTransactionCurrentPage = 1;
+                renderThirteenthTransactionPage();
+            }
+        });
+        document.getElementById('thirteenth-prev-btn')?.addEventListener('click', () => {
+            if (currentPage > 1 && totalPages > 1) {
+                window.thirteenthTransactionCurrentPage--;
+                renderThirteenthTransactionPage();
+            }
+        });
+        document.getElementById('thirteenth-next-btn')?.addEventListener('click', () => {
+            if (currentPage < totalPages && totalPages > 1) {
+                window.thirteenthTransactionCurrentPage++;
+                renderThirteenthTransactionPage();
+            }
+        });
+        document.getElementById('thirteenth-last-btn')?.addEventListener('click', () => {
+            if (currentPage !== totalPages && totalPages > 1) {
+                window.thirteenthTransactionCurrentPage = totalPages;
+                renderThirteenthTransactionPage();
+            }
+        });
+        for (let i = startPage; i <= endPage; i++) {
+            const btn = document.getElementById(`thirteenth-page-${i}`);
+            if (btn) {
+                btn.addEventListener('click', () => {
+                    window.thirteenthTransactionCurrentPage = i;
+                    renderThirteenthTransactionPage();
+                });
+            }
         }
     }
 
@@ -1256,6 +1424,34 @@ ModuleComponents['hr-13th-month'] = async (container) => {
 
     // Load 13th Month Pay Transactions from database
     loadThirteenthMonthTransactions();
+
+    // Search filter
+    const thirteenthTransactionSearchInput = document.getElementById('thirteenth-transaction-search');
+    if (thirteenthTransactionSearchInput) {
+        let searchDebounce;
+        thirteenthTransactionSearchInput.addEventListener('input', (e) => {
+            clearTimeout(searchDebounce);
+            searchDebounce = setTimeout(() => {
+                window.thirteenthTransactionCurrentPage = 1;
+                renderThirteenthTransactionPage();
+            }, 200);
+        });
+    }
+
+    // Sortable headers
+    document.querySelectorAll('#thirteenth-month-transactions-table th.sortable').forEach(th => {
+        th.addEventListener('click', () => {
+            const col = th.dataset.sort;
+            if (!col) return;
+            if (window.thirteenthTransactionSortState.col === col) {
+                window.thirteenthTransactionSortState.dir *= -1;
+            } else {
+                window.thirteenthTransactionSortState.col = col;
+                window.thirteenthTransactionSortState.dir = 1;
+            }
+            renderThirteenthTransactionPage();
+        });
+    });
 
 };
 

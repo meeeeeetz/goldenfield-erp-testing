@@ -799,7 +799,7 @@ class EmployeeProfileController {
     }
 
     async getAllEmployeeSummaries(statusFilter) {
-        const whereClause = statusFilter === 'inactive' ? "WHERE ep.employment_status = 'Inactive'" : "WHERE ep.employment_status = 'Active'";
+        const whereClause = statusFilter === 'inactive' ? "WHERE ep.employment_status = 'Inactive'" : (statusFilter === 'active' ? "WHERE ep.employment_status = 'Active'" : '');
         const query = `
             WITH latest_comp AS (
                 SELECT DISTINCT ON (employee_id) *

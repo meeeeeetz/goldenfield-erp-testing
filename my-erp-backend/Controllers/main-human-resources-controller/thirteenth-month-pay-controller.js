@@ -247,6 +247,20 @@ class ThirteenthMonthPayController {
         return result.rows;
     }
 
+    async getThirteenthMonthTotalsByEmployee() {
+        const query = `
+            SELECT 
+                employee_id,
+                COALESCE(SUM(thirteenth_month), 0) as total_13th_month,
+                COALESCE(SUM(bonus), 0) as total_bonus,
+                COALESCE(SUM(total_amount), 0) as grand_total
+            FROM thirteenth_month_pay
+            GROUP BY employee_id
+        `;
+        const result = await this.db.query(query);
+        return result.rows;
+    }
+
     async getProratedPaidToDate(year) {
         const query = `
             SELECT 
@@ -339,7 +353,38 @@ class ThirteenthMonthPayController {
             ];
             const batchResult = await client.query(batchQuery, batchValues);
             const batch = batchResult.rows[0];
-            
+
+            // Create payroll transaction rows for each 13th month record and link via batch_payroll_items
+            for (const record of records) {
+                const totalAmount = Number(record.total_amount || 0);
+                const payrollResult = await client.query(`
+                    INSERT INTO payroll (
+                        employee_id, date_start, date_end, total_days_worked, total_overtime_hours,
+                        total_allowance, total_leaves_usage, regular_holiday, special_holiday,
+                        total_income_tax, total_sss_payment, total_sss_loan_payment,
+                        total_philhealth_payment, total_pagibig_payment, total_pagibig_loan_payment,
+                        total_cash_loan_deductions, starting_cash_loan, ending_cash_loan,
+                        total_losses_damages, starting_losses_damages, ending_losses_damages,
+                        net_pay, status, gross_pay, gross_deduction
+                    ) VALUES ($1, $2, $3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, $4, $5, $6, $7)
+                    RETURNING payroll_id
+                `, [
+                    record.employee_id,
+                    payPeriodStart,
+                    payPeriodEnd,
+                    totalAmount.toFixed(2),
+                    'Pending',
+                    totalAmount.toFixed(2),
+                    0
+                ]);
+                const payrollId = payrollResult.rows[0].payroll_id;
+
+                await client.query(
+                    `INSERT INTO batch_payroll_items (batch_payroll_id, payroll_id, employee_id) VALUES ($1, $2, $3)`,
+                    [batch.batch_payroll_id, payrollId, record.employee_id]
+                );
+            }
+
             // Update 13th month pay records with the batch_payroll reference
             await client.query(
                 `UPDATE thirteenth_month_pay SET batch_id = $1 WHERE batch_id = $2`,

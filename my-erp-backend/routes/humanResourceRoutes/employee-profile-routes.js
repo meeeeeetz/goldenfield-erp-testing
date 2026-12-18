@@ -139,7 +139,7 @@ router.get('/all-active', async (req, res) => {
 
 router.get('/all', async (req, res) => {
     try {
-        const status = req.query.status === 'inactive' ? 'inactive' : 'active';
+        const status = req.query.status;
         const employees = await controller.getAllEmployeeSummaries(status);
         res.json(employees);
     } catch (error) {

@@ -35,6 +35,16 @@ router.get('/employee/:employeeId', async (req, res) => {
     }
 });
 
+// Get 13th month totals grouped by employee
+router.get('/totals/by-employee', async (req, res) => {
+    try {
+        const totals = await controller.getThirteenthMonthTotalsByEmployee();
+        res.json(totals);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
 // Get 13th month pay by batch
 router.get('/batch/:batchId', async (req, res) => {
     try {
