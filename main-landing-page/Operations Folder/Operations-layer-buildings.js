@@ -137,15 +137,15 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                         <h3>Total Flocks</h3>
                         <p class="card-sub-label">total number of heads for the whole farm</p>
                         <div class="card-value-row">
-                            <div class="card-value">115,000 heads</div>
+                            <div class="card-value" id="total-flocks-value">- heads</div>
                         </div>
                     </div>
                     <div class="card tracking-card">
                         <h3>Mortality Rate</h3>
                         <p class="card-sub-label">Daily Number of Mortality</p>
                         <div class="card-value-row">
-                            <div class="card-value">40 heads</div>
-                            <span class="trend-down">▼ 1%</span>
+                            <div class="card-value" id="mortality-value">40 heads</div>
+                            <span class="trend-down" id="mortality-trend">▼ 1%</span>
                         </div>
                         <p class="vs-last-month">VS yesterday</p>
                     </div>
@@ -153,16 +153,16 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                         <h3>Production Rate</h3>
                         <p class="card-sub-label">Daily Egg Production for the whole farm</p>
                         <div class="card-value-row">
-                            <div class="card-value">70%</div>
-                            <span class="trend-up">▲ 2%</span>
+                            <div class="card-value" id="production-value">70%</div>
+                            <span class="trend-up" id="production-trend">▲ 2%</span>
                         </div>
                     </div>
                     <div class="card tracking-card">
                         <h3>Electric Consumption</h3>
                         <p class="card-sub-label">Daily Electric usage for layer Buidlings</p>
                         <div class="card-value-row">
-                            <div class="card-value">5340 KWH</div>
-                            <span class="trend-up">▼ 5%</span>
+                            <div class="card-value" id="electric-value">5340 KWH</div>
+                            <span class="trend-up" id="electric-trend">▼ 5%</span>
                         </div>
                         <p class="vs-last-month">VS yesterday</p>
                     </div>
@@ -170,8 +170,8 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                         <h3>Water Consumption</h3>
                         <p class="card-sub-label">Daily water usage for layer buildings</p>
                         <div class="card-value-row">
-                            <div class="card-value">5000 liter</div>
-                            <span class="trend-up">▲ 5%</span>
+                            <div class="card-value" id="water-value">5000 liter</div>
+                            <span class="trend-up" id="water-trend">▲ 5%</span>
                         </div>
                         <p class="vs-last-month">VS Yesterday</p>
                     </div>
@@ -182,7 +182,7 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                         <span style="color: #64748b; font-size: 14px;">Loading buildings...</span>
                     </div>
                     <div class="table-wrap">
-                        <table class="data-table product-table">
+                        <table class="data-table product-table" id="building-view-table">
                             <thead>
                                 <tr>
                                     <th>Date</th>
@@ -192,60 +192,41 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                                     <th>Prolapse</th>
                                     <th>Others</th>
                                     <th>Culls</th>
+                                    <th class="highlight-col">Total Mortality</th>
+                                    <th>Population</th>
                                     <th>Medication 1</th>
                                     <th>Medication 1 Qty</th>
                                     <th>Medication 1 Unit</th>
+                                    <th>Medication 1 Time Start</th>
+                                    <th>Medication 1 Time Finish</th>
                                     <th>Medication 2</th>
                                     <th>Medication 2 Qty</th>
                                     <th>Medication 2 Unit</th>
+                                    <th>Medication 2 Time Start</th>
+                                    <th>Medication 2 Time Finish</th>
                                     <th>Medication 3</th>
                                     <th>Medication 3 Qty</th>
                                     <th>Medication 3 Unit</th>
-                                    <th>Time Start</th>
-                                    <th>Time Finish</th>
-                                    <th>Electricity Usage</th>
-                                    <th>Water Consumption</th>
+                                    <th>Medication 3 Time Start</th>
+                                    <th>Medication 3 Time Finish</th>
+                                    <th>Electricity Meter</th>
+                                    <th class="highlight-col">Electricity Usage</th>
+                                    <th>Water Meter</th>
+                                    <th class="highlight-col">Water Consumption</th>
                                     <th>Production Pcs</th>
-                                    <th>Production Percentage</th>
+                                    <th class="highlight-col">Production Percentage</th>
+                                    <th>Created By (Report)</th>
                                     <th>Feeds Type</th>
                                     <th>Feeds Kilos</th>
+                                    <th class="highlight-col">Average Feed Consumption</th>
+                                    <th>Created By (Feeds)</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
-                                <tr><td colspan="24">&nbsp;</td></tr>
+                            <tbody id="building-view-body">
                             </tbody>
                         </table>
                     </div>
+
                 </div>
                 <div class="card graph-placeholder vet-tracking-card">
                     <h3>Buildings</h3>
@@ -270,7 +251,7 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                     <div class="card graph-placeholder vet-tracking-card">
                         <h3>Culling Date</h3>
                         <div class="table-wrap">
-                            <table class="data-table product-table">
+<table class="data-table product-table">
                                 <thead>
                                     <tr>
                                         <th>Layer Building</th>
@@ -334,17 +315,12 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                                 <div class="modal-field">
                                     <label for="report-building-select">Building</label>
                                     <select class="modal-select" id="report-building-select">
-                                        <option value="701">Building 701</option>
-                                        <option value="702">Building 702</option>
-                                        <option value="703">Building 703</option>
-                                        <option value="704">Building 704</option>
-                                        <option value="705">Building 705</option>
-                                        <option value="706">Building 706</option>
+                                        <option value="">Loading buildings...</option>
                                     </select>
                                 </div>
                                 <div class="modal-field">
                                     <label for="report-date">Date</label>
-                                     <input type="text" id="report-date" placeholder="Date will be set automatically" />
+                                    <input type="date" id="report-date" />
                                 </div>
                             </div>
                             <div class="modal-section">
@@ -393,6 +369,13 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                                                 <span class="unit-label">KWH</span>
                                             </div>
                                         </div>
+                                        <div class="dual-input-group">
+                                            <label class="dual-label">Consumed</label>
+                                            <div class="input-with-unit">
+                                                <input type="text" id="electric-consumed" class="readonly-field" readonly placeholder="0" />
+                                                <span class="unit-label">KWH</span>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -412,6 +395,13 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                                             <label class="dual-label">Today</label>
                                             <div class="input-with-unit">
                                                 <input type="text" id="water-today" placeholder="Today's reading" />
+                                                <span class="unit-label">Liters</span>
+                                            </div>
+                                        </div>
+                                        <div class="dual-input-group">
+                                            <label class="dual-label">Consumed</label>
+                                            <div class="input-with-unit">
+                                                <input type="text" id="water-consumed" class="readonly-field" readonly placeholder="0" />
                                                 <span class="unit-label">Liters</span>
                                             </div>
                                         </div>
@@ -445,6 +435,35 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                         </div>
                     </div>
                 </div>
+                <div id="layer-save-confirm-modal" class="modal hidden">
+                    <div class="modal-content" style="max-width: 520px;">
+                        <div class="modal-header-row">
+                            <h3>Confirm Daily Layer Report</h3>
+                            <button type="button" id="close-layer-save-confirm-btn" class="modal-close-btn" title="Close">&times;</button>
+                        </div>
+                        <div class="daily-layer-body">
+                            <div id="layer-save-summary" style="display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: #1a1f2e;"></div>
+                            <div class="modal-tab-actions" style="justify-content: flex-end; margin-top: 16px;">
+                                <button type="button" id="cancel-layer-save-btn" class="btn-secondary">Cancel</button>
+                                <button type="button" id="confirm-layer-save-btn" class="btn-primary">Confirm & Save</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div id="layer-next-report-modal" class="modal hidden">
+                    <div class="modal-content" style="max-width: 460px;">
+                        <div class="modal-header-row">
+                            <h3>Save Another Report?</h3>
+                            <button type="button" id="close-layer-next-report-btn" class="modal-close-btn" title="Close">&times;</button>
+                        </div>
+                        <div class="daily-layer-body">
+                            <p style="margin: 0 0 8px; font-size: 14px; color: #1a1f2e;">The report was saved successfully. Do you want to create another report?</p>
+                            <div class="modal-tab-actions" style="justify-content: flex-end; margin-top: 16px;">
+                                <button type="button" id="no-more-report-btn" class="btn-secondary">No more</button>
+                                <button type="button" id="yes-another-report-btn" class="btn-primary">Yes, create another</button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 <div id="add-remove-building-modal" class="modal hidden">
                     <div class="modal-content daily-layer-modal">
@@ -793,43 +812,156 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
             }
         };
         const layerModal = document.getElementById('building-modal');
-        const prevDayData = {
-            '701': { electric: '920', water: '4,600', production: '68' },
-            '702': { electric: '880', water: '4,400', production: '65' },
-            '703': { electric: '940', water: '4,700', production: '70' },
-            '704': { electric: '850', water: '4,200', production: '62' },
-            '705': { electric: '970', water: '4,900', production: '72' },
-            '706': { electric: '900', water: '4,500', production: '66' }
+        const reportBuildingSelect = document.getElementById('report-building-select');
+        const reportDateInput = document.getElementById('report-date');
+
+        const toIsoDate = (value) => {
+            if (!value) return '';
+            const trimmed = value.toString().trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+            const match = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+            if (match) return `${match[3]}-${match[1].padStart(2, '0')}-${match[2].padStart(2, '0')}`;
+            return '';
         };
-        const populatePrevDay = () => {
-            const key = document.getElementById('report-building-select').value;
-            const d = prevDayData[key] || { electric: '-', water: '-', production: '-' };
-            document.getElementById('prev-electric').value = d.electric;
-            document.getElementById('prev-water').value = d.water;
-            document.getElementById('prev-production').value = d.production;
+
+        const setPrevReadings = (electric, water, production) => {
+            document.getElementById('prev-electric').value = electric || '-';
+            document.getElementById('prev-water').value = water || '-';
+            document.getElementById('prev-production').value = production || '-';
+            updateConsumed();
         };
+
+        const loadPreviousReadings = async (buildingId, date) => {
+            if (!buildingId) {
+                setPrevReadings('', '', '');
+                return;
+            }
+            setPrevReadings('', '', '');
+            const isoDate = toIsoDate(date);
+            try {
+                const query = isoDate ? `?date=${encodeURIComponent(isoDate)}` : '';
+                const res = await fetch(`/api/layer-buildings-reports/previous/${encodeURIComponent(buildingId)}${query}`, { headers: getAuthHeaders() });
+                if (!res.ok) {
+                    setPrevReadings('-', '-', '-');
+                    return;
+                }
+                const report = await res.json();
+                setPrevReadings(report.electricity_reading, report.water_reading, report.production_reading);
+            } catch (err) {
+                console.error('Failed to load previous readings', err);
+                setPrevReadings('-', '-', '-');
+            }
+        };
+
+        const loadActiveBuildings = async () => {
+            reportBuildingSelect.innerHTML = '<option value="">Loading buildings...</option>';
+            try {
+                const res = await fetch('/api/layer-buildings-reports/buildings/active', { headers: getAuthHeaders() });
+                if (!res.ok) throw new Error('Failed to load buildings');
+                const buildings = await res.json();
+                if (!Array.isArray(buildings) || buildings.length === 0) {
+                    reportBuildingSelect.innerHTML = '<option value="">No active buildings</option>';
+                    return;
+                }
+                reportBuildingSelect.innerHTML = buildings.map(b => {
+                    const id = b.building_id || b.id || '';
+                    const name = b.building_name || id;
+                    return `<option value="${id}">${name}</option>`;
+                }).join('');
+                reportBuildingSelect.selectedIndex = 0;
+                await loadPreviousReadings(reportBuildingSelect.value, reportDateInput ? reportDateInput.value : '');
+            } catch (err) {
+                console.error('Failed to load active buildings', err);
+                reportBuildingSelect.innerHTML = '<option value="">Failed to load buildings</option>';
+            }
+        };
+
         const closeLayerModal = () => layerModal.classList.add('hidden');
 
-        document.getElementById('open-building-modal').onclick = () => {
-            populatePrevDay();
+        document.getElementById('open-building-modal').onclick = async () => {
+            resetLayerModal();
             medCountSelect.value = '1';
-            renderMedicationBlocks(1);
-            const dateInput = document.getElementById('report-date');
-            if (dateInput) {
-                const today = new Date();
-                const formatted = (today.getMonth() + 1).toString().padStart(2, '0') + '/' + today.getDate().toString().padStart(2, '0') + '/' + today.getFullYear();
-                dateInput.value = formatted;
-            }
             layerModal.classList.remove('hidden');
+            renderMedicationBlocks(1);
+            await loadMedicationOptions();
+            renderMedicationBlocks(1);
+            await loadActiveBuildings();
         };
         document.getElementById('close-building-modal-btn').onclick = closeLayerModal;
-        document.getElementById('report-building-select').onchange = populatePrevDay;
-        const medOptionsList = ['Vitamins', 'Antibiotics', 'Probiotics', 'Electrolytes', 'Coccidiostat', 'Vaccine'];
+        reportBuildingSelect.onchange = () => loadPreviousReadings(reportBuildingSelect.value, reportDateInput.value);
+        if (reportDateInput) reportDateInput.onchange = () => loadPreviousReadings(reportBuildingSelect.value, reportDateInput.value);
+        const updateConsumed = () => {
+            const prevE = parseFloat(String(document.getElementById('prev-electric').value || '').replace(/,/g, ''));
+            const todayE = parseFloat(String(document.getElementById('electric-today').value || '').replace(/,/g, ''));
+            const consumedE = (!isNaN(prevE) && !isNaN(todayE)) ? (todayE - prevE) : '';
+            document.getElementById('electric-consumed').value = consumedE === '' ? '' : consumedE;
+            const prevW = parseFloat(String(document.getElementById('prev-water').value || '').replace(/,/g, ''));
+            const todayW = parseFloat(String(document.getElementById('water-today').value || '').replace(/,/g, ''));
+            const consumedW = (!isNaN(prevW) && !isNaN(todayW)) ? (todayW - prevW) : '';
+            document.getElementById('water-consumed').value = consumedW === '' ? '' : consumedW;
+        };
+        document.getElementById('electric-today').addEventListener('input', updateConsumed);
+        document.getElementById('water-today').addEventListener('input', updateConsumed);
+        document.getElementById('prev-electric').addEventListener('change', updateConsumed);
+        document.getElementById('prev-water').addEventListener('change', updateConsumed);
+        const escapeHtml = (value) => String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+
+        let medicationOptions = [];
+        let medicationGroups = [];
+        let medicationOptionsLoaded = false;
+
+        const loadMedicationOptions = async () => {
+            try {
+                const res = await fetch('/api/vet-products', { headers: getAuthHeaders() });
+                if (!res.ok) throw new Error('Failed to load medications');
+                const products = await res.json();
+                const grouped = new Map();
+                (products || [])
+                    .filter(p => (p.status || '').toLowerCase() === 'active')
+                    .forEach(p => {
+                        const category = p.category || 'Uncategorized';
+                        const item = p.item || 'Unnamed item';
+                        const generic = p.generic_name || '';
+                        const label = generic ? `${item} - ${generic}` : item;
+                        if (!grouped.has(category)) grouped.set(category, []);
+                        grouped.get(category).push({ value: label, label });
+                    });
+                medicationGroups = Array.from(grouped.entries())
+                    .sort((a, b) => a[0].localeCompare(b[0]))
+                    .map(([category, items]) => ({
+                        category,
+                        items: items.sort((a, b) => a.label.localeCompare(b.label))
+                    }));
+                medicationOptions = medicationGroups.flatMap(group =>
+                    group.items.map(item => ({ ...item, category: group.category }))
+                );
+                medicationOptionsLoaded = true;
+            } catch (err) {
+                console.error('Failed to load medication options', err);
+                medicationOptions = [];
+                medicationOptionsLoaded = false;
+            }
+        };
+
         const renderMedicationBlocks = (count) => {
             const container = document.getElementById('medication-entries');
             let html = '';
             for (let i = 0; i < count; i++) {
-                const opts = medOptionsList.map(o => `<option value="${o.toLowerCase()}">${o}</option>`).join('');
+                let opts = '<option value="">Select medication</option>';
+                if (medicationOptionsLoaded) {
+                    opts += medicationGroups.map(group =>
+                        `<optgroup label="${escapeHtml(group.category)}">${group.items.map(o =>
+                            `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`
+                        ).join('')}</optgroup>`
+                    ).join('');
+                } else {
+                    opts += '<option value="" disabled>Loading medications...</option>';
+                }
                 html += `
                     <div class="med-block">
                         <div class="modal-field med-field">
@@ -869,63 +1001,330 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
         };
         const medCountSelect = document.getElementById('med-count');
         medCountSelect.onchange = () => renderMedicationBlocks(parseInt(medCountSelect.value, 10));
-        document.getElementById('save-building-btn').onclick = async () => {
-            const building_id = document.getElementById('report-building-select').value;
-            const date = document.getElementById('report-date').value;
-            const electricReading = document.getElementById('electric-today').value;
-            const waterReading = document.getElementById('water-today').value;
-            const productionReading = document.getElementById('production-today').value;
+        const collectReportData = () => {
             const medCount = parseInt(document.getElementById('med-count').value, 10);
             const medications = [];
             for (let i = 0; i < medCount; i++) {
-                const m = document.getElementById('medication-select-' + i).value;
-                const q = document.getElementById('med-quantity-' + i).value;
-                const u = document.getElementById('med-unit-' + i).value;
-                const r = document.getElementById('med-water-ratio-' + i).value;
-                const ts = document.getElementById('med-time-start-' + i).value;
-                const t = document.getElementById('med-time-finish-' + i).value;
-                if (m) {
-                    medications.push({ type: m, quantity: q, unit: u, water_ratio: r, time_start: ts, time_finish: t });
-                }
+                const type = document.getElementById('medication-select-' + i).value;
+                if (!type) continue;
+                medications.push({
+                    type,
+                    quantity: document.getElementById('med-quantity-' + i).value.trim(),
+                    unit: document.getElementById('med-unit-' + i).value,
+                    water_ratio: document.getElementById('med-water-ratio-' + i).value.trim(),
+                    time_start: document.getElementById('med-time-start-' + i).value,
+                    time_finish: document.getElementById('med-time-finish-' + i).value
+                });
             }
-
-            const [normal, sipon, prolapse, others, culled] = [
-                document.getElementById('mort-normal').value,
-                document.getElementById('mort-sipon').value,
-                document.getElementById('mort-prolapse').value,
-                document.getElementById('mort-others').value,
-                document.getElementById('mort-culled').value
-            ];
-
-            const payload = {
-                building_id,
-                date,
-                mortalities: { normal, sipon, prolapse, others, culled },
-                electricity_reading: electricReading,
-                water_reading: waterReading,
-                production_reading: productionReading,
-                created_by: 'admin',
+            return {
+                building_id: reportBuildingSelect.value,
+                date: reportDateInput.value,
+                mortalities: {
+                    normal: document.getElementById('mort-normal').value.trim(),
+                    sipon: document.getElementById('mort-sipon').value.trim(),
+                    prolapse: document.getElementById('mort-prolapse').value.trim(),
+                    others: document.getElementById('mort-others').value.trim(),
+                    culled: document.getElementById('mort-culled').value.trim()
+                },
+                electricity_reading: document.getElementById('electric-today').value.trim(),
+                water_reading: document.getElementById('water-today').value.trim(),
+                production_reading: document.getElementById('production-today').value.trim(),
                 medications
             };
+        };
 
+        const getBuildingName = (buildingId) => {
+            const option = Array.from(reportBuildingSelect.options).find(o => o.value === String(buildingId));
+            return option ? option.textContent.trim() : buildingId;
+        };
+
+        const checkExistingReport = async (buildingId, date) => {
+            const res = await fetch(`/api/layer-buildings-reports/by-building-date/${encodeURIComponent(buildingId)}?date=${encodeURIComponent(date)}`, { headers: getAuthHeaders() });
+            if (res.status === 404) return null;
+            if (!res.ok) throw new Error('Failed to check for existing report');
+            const data = await res.json();
+            return data.exists ? data.report : null;
+        };
+
+        const openSaveConfirm = async () => {
+            if (!reportBuildingSelect.value) {
+                alert('Please select a building.');
+                return;
+            }
+            if (!reportDateInput.value) {
+                alert('Please select a date.');
+                return;
+            }
+            if (parseInt(document.getElementById('med-count').value, 10) > 0 && !medicationOptionsLoaded) {
+                alert('Medications are not loaded yet. Please try again.');
+                return;
+            }
             try {
-                const res = await fetch('/api/layer-buildings-reports', {
-                    method: 'POST',
-                    headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
+                const existing = await checkExistingReport(reportBuildingSelect.value, reportDateInput.value);
+                if (existing) {
+                    alert(`A report for ${getBuildingName(reportBuildingSelect.value)} on ${reportDateInput.value} already exists. You can't save a duplicate.`);
+                    return;
+                }
+            } catch (err) {
+                console.error('Failed to check existing report', err);
+                alert('Could not verify whether this report already exists. Please try again.');
+                return;
+            }
+            const data = collectReportData();
+            const mortalityKeys = ['normal', 'sipon', 'prolapse', 'others', 'culled'];
+            if (mortalityKeys.some(key => !/^\d*$/.test(data.mortalities[key]))) {
+                alert('Mortality values must be whole numbers (or empty).');
+                return;
+            }
+            const mortalityTotal = ['normal', 'sipon', 'prolapse', 'others', 'culled']
+                .reduce((sum, key) => sum + (Number(data.mortalities[key]) || 0), 0);
+            const medicationSummary = data.medications.length
+                ? data.medications.map(m => `${escapeHtml(m.type)}${m.quantity ? ` (${escapeHtml(m.quantity)} ${escapeHtml(m.unit)})` : ''}`).join(', ')
+                : 'None';
+            document.getElementById('layer-save-summary').innerHTML = `
+                <div><strong>Building:</strong> ${escapeHtml(getBuildingName(data.building_id))} (${escapeHtml(data.building_id)})</div>
+                <div><strong>Date:</strong> ${escapeHtml(data.date)}</div>
+                <div><strong>Mortality:</strong> Normal ${escapeHtml(data.mortalities.normal)} · Sipon ${escapeHtml(data.mortalities.sipon)} · Prolapse ${escapeHtml(data.mortalities.prolapse)} · Others ${escapeHtml(data.mortalities.others)} · Culled ${escapeHtml(data.mortalities.culled)} (Total ${mortalityTotal})</div>
+                <div><strong>Electricity:</strong> ${escapeHtml(data.electricity_reading || '-')} KWH</div>
+                <div><strong>Water:</strong> ${escapeHtml(data.water_reading || '-')} Liters</div>
+                <div><strong>Production:</strong> ${escapeHtml(data.production_reading || '-')} Pcs</div>
+                <div><strong>Medications:</strong> ${medicationSummary}</div>
+            `;
+            document.getElementById('layer-save-confirm-modal').classList.remove('hidden');
+        };
 
-                if (!res.ok) {
-                    const errorData = await res.json().catch(() => ({}));
-                    throw new Error(errorData.error || 'Failed to save report');
+        const submitReport = async () => {
+            const data = collectReportData();
+            const prevElec = parseFloat(String(document.getElementById('prev-electric').value || '').replace(/,/g, ''));
+            const prevWater = parseFloat(String(document.getElementById('prev-water').value || '').replace(/,/g, ''));
+            const todayElec = parseFloat(String(data.electricity_reading || '').replace(/,/g, ''));
+            const todayWater = parseFloat(String(data.water_reading || '').replace(/,/g, ''));
+            if (!isNaN(prevElec) && prevElec !== 0 && !isNaN(todayElec) && todayElec < prevElec) {
+                throw new Error('Today electricity reading cannot be less than previous reading');
+            }
+            if (!isNaN(prevWater) && prevWater !== 0 && !isNaN(todayWater) && todayWater < prevWater) {
+                throw new Error('Today water reading cannot be less than previous reading');
+            }
+            const res = await fetch('/api/layer-buildings-reports', {
+                method: 'POST',
+                headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    building_id: data.building_id,
+                    date: data.date,
+                    mortalities: data.mortalities,
+                    electricity_reading: data.electricity_reading || null,
+                    water_reading: data.water_reading || null,
+                    production_reading: data.production_reading || null,
+                    created_by: 'admin',
+                    medications: data.medications
+                })
+            });
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                throw new Error(errorData.error || 'Failed to save report');
+            }
+            return res.json();
+        };
+
+        const resetLayerModal = () => {
+            ['mort-normal', 'mort-sipon', 'mort-prolapse', 'mort-others', 'mort-culled'].forEach(id => {
+                document.getElementById(id).value = '';
+            });
+            document.getElementById('med-count').value = '0';
+            renderMedicationBlocks(0);
+            document.getElementById('electric-today').value = '';
+            document.getElementById('water-today').value = '';
+            document.getElementById('production-today').value = '';
+            document.getElementById('electric-consumed').value = '';
+            document.getElementById('water-consumed').value = '';
+            setPrevReadings('', '', '');
+            const today = new Date();
+            reportDateInput.value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+            loadActiveBuildings();
+        };
+
+        const loadLayerCards = async () => {
+            try {
+                const [reportsRes, buildingsRes] = await Promise.all([
+                    fetch('/api/layer-buildings-reports', { headers: getAuthHeaders() }),
+                    fetch('/api/layer-buildings-reports/buildings/active', { headers: getAuthHeaders() })
+                ]);
+                const reports = reportsRes.ok ? await reportsRes.json() : [];
+                const buildings = buildingsRes.ok ? await buildingsRes.json() : [];
+                const setCard = (id, value) => {
+                    const el = document.getElementById(id);
+                    if (el) el.textContent = value;
+                };
+                const toNumber = (value) => parseFloat(String(value || '0').replace(/,/g, '')) || 0;
+
+                const reportsByBuilding = {};
+                (reports || []).forEach(r => {
+                    if (!reportsByBuilding[r.building_id]) reportsByBuilding[r.building_id] = [];
+                    reportsByBuilding[r.building_id].push(r);
+                });
+                Object.values(reportsByBuilding).forEach(list => list.sort((a, b) => String(a.date).localeCompare(String(b.date))));
+                const totalFlocks = (buildings || []).reduce((sum, b) => {
+                    const list = reportsByBuilding[b.building_id] || [];
+                    const totalPop = toNumber(b.total_population);
+                    let cumulativeLoss = 0;
+                    list.forEach(r => {
+                        cumulativeLoss += ['morta_normal', 'morta_sipon', 'morta_prolapse', 'morta_others', 'morta_culled']
+                            .reduce((inner, key) => inner + (Number(r[key]) || 0), 0);
+                    });
+                    const population = Math.max(totalPop - cumulativeLoss, 0);
+                    return sum + population;
+                }, 0);
+                setCard('total-flocks-value', totalFlocks > 0 ? `${Math.round(totalFlocks).toLocaleString('en-US')} heads` : '-');
+
+                const datedReports = (reports || []).filter(r => r && r.date);
+                const latestDate = datedReports.reduce((latest, r) => {
+                    const d = String(r.date).slice(0, 10);
+                    return !latest || d > latest ? d : latest;
+                }, '');
+                const latestReports = datedReports.filter(r => String(r.date).slice(0, 10) === latestDate);
+
+                const totalMortality = latestReports.reduce((sum, r) => sum + ['morta_normal', 'morta_sipon', 'morta_prolapse', 'morta_others', 'morta_culled']
+                    .reduce((inner, key) => inner + (Number(r[key]) || 0), 0), 0);
+                setCard('mortality-value', totalMortality > 0 ? `${totalMortality.toLocaleString('en-US')} heads` : '-');
+                // yesterday mortality
+                const sortedDates = [...new Set(datedReports.map(r => String(r.date).slice(0, 10)))].sort();
+                const yesterdayDate = sortedDates.length > 1 ? sortedDates[sortedDates.length - 2] : '';
+                const yesterdayReports = datedReports.filter(r => String(r.date).slice(0, 10) === yesterdayDate);
+                const yesterdayMortality = yesterdayReports.reduce((sum, r) => sum + ['morta_normal', 'morta_sipon', 'morta_prolapse', 'morta_others', 'morta_culled']
+                    .reduce((inner, key) => inner + (Number(r[key]) || 0), 0), 0);
+                const trendEl = document.getElementById('mortality-trend');
+                if (trendEl) {
+                    if (yesterdayMortality > 0) {
+                        const diff = totalMortality - yesterdayMortality;
+                        const pct = Math.abs((diff / yesterdayMortality) * 100).toFixed(1);
+                        if (diff > 0) {
+                            trendEl.textContent = `▲ ${pct}%`;
+                            trendEl.className = 'trend-up';
+                            trendEl.style.color = '#e74c3c';
+                        } else if (diff < 0) {
+                            trendEl.textContent = `▼ ${pct}%`;
+                            trendEl.className = 'trend-down';
+                            trendEl.style.color = '#27ae60';
+                        } else {
+                            trendEl.textContent = `0%`;
+                            trendEl.className = '';
+                            trendEl.style.color = '';
+                        }
+                    } else {
+                        trendEl.textContent = '-';
+                    }
                 }
 
-                alert('Daily Layer Report saved successfully');
-                closeLayerModal();
+                const totalProduction = latestReports.reduce((sum, r) => sum + toNumber(r.production_reading), 0);
+                setCard('production-value', totalProduction > 0 ? `${Math.round(totalProduction).toLocaleString('en-US')} pcs` : '-');
+
+                datedReports.forEach(r => {
+                    if (!reportsByBuilding[r.building_id]) reportsByBuilding[r.building_id] = [];
+                    reportsByBuilding[r.building_id].push(r);
+                });
+                Object.values(reportsByBuilding).forEach(list => list.sort((a, b) => String(a.date).localeCompare(String(b.date))));
+                const latestUsage = (field) => Object.values(reportsByBuilding).reduce((sum, list) => {
+                    const latest = list[list.length - 1];
+                    const previous = list.length > 1 ? list[list.length - 2] : null;
+                    return sum + Math.max(toNumber(latest?.[field]) - (previous ? toNumber(previous[field]) : 0), 0);
+                }, 0);
+                const totalElectric = latestUsage('electricity_reading');
+                const totalWater = latestUsage('water_reading');
+                console.log('card debug', { reports: (reports||[]).length, totalElectric, totalWater, buildings: (buildings||[]).length });
+                setCard('electric-value', totalElectric > 0 ? `${Math.round(totalElectric).toLocaleString('en-US')} KWH` : '-');
+                setCard('water-value', totalWater > 0 ? `${Math.round(totalWater).toLocaleString('en-US')} liter` : '-');
+
+                // trend helper
+                const setTrend = (id, todayVal, yesterdayVal, upColor, downColor) => {
+                    const el = document.getElementById(id);
+                    if (!el) return;
+                    if (yesterdayVal > 0) {
+                        const diff = todayVal - yesterdayVal;
+                        const pct = Math.abs((diff / yesterdayVal) * 100).toFixed(1);
+                        if (diff > 0) {
+                            el.textContent = `▲ ${pct}%`;
+                            el.className = 'trend-up';
+                            el.style.color = upColor;
+                        } else if (diff < 0) {
+                            el.textContent = `▼ ${pct}%`;
+                            el.className = 'trend-down';
+                            el.style.color = downColor;
+                        } else {
+                            el.textContent = `0%`;
+                            el.className = '';
+                            el.style.color = '#888';
+                        }
+                    } else {
+                        el.textContent = '-';
+                        el.style.color = '';
+                    }
+                };
+                const yesterdayUsage = (field) => Object.values(reportsByBuilding).reduce((sum, list) => {
+                    const previous = list.length > 1 ? list[list.length - 2] : null;
+                    const prev2 = list.length > 2 ? list[list.length - 3] : null;
+                    return sum + Math.max((previous ? toNumber(previous[field]) : 0) - (prev2 ? toNumber(prev2[field]) : 0), 0);
+                }, 0);
+                const yesterdayElectric = yesterdayUsage('electricity_reading');
+                const yesterdayWater = yesterdayUsage('water_reading');
+                setTrend('electric-trend', totalElectric, yesterdayElectric, '#e74c3c', '#27ae60');
+                setTrend('water-trend', totalWater, yesterdayWater, '#e74c3c', '#27ae60');
+
+                // production trend: today total production vs yesterday total production
+                const productionToday = latestReports.reduce((sum, r) => sum + toNumber(r.production_reading), 0);
+                const yesterdayProductionReports = datedReports.filter(r => String(r.date).slice(0, 10) === yesterdayDate);
+                const productionYesterday = yesterdayProductionReports.reduce((sum, r) => sum + toNumber(r.production_reading), 0);
+                setTrend('production-trend', productionToday, productionYesterday, '#27ae60', '#e74c3c');
+            } catch (err) {
+                console.error('Failed to refresh layer cards', err);
+            }
+        };
+
+        const refreshLayerUI = async () => {
+            await Promise.all([
+                loadBuildingViewTabs(),
+                loadBuildingsTable(),
+                loadLayerCards()
+            ]);
+        };
+
+        document.getElementById('save-building-btn').onclick = () => {
+            openSaveConfirm();
+        };
+        document.getElementById('cancel-layer-save-btn').onclick = () => {
+            document.getElementById('layer-save-confirm-modal').classList.add('hidden');
+        };
+        document.getElementById('close-layer-save-confirm-btn').onclick = () => {
+            document.getElementById('layer-save-confirm-modal').classList.add('hidden');
+        };
+        document.getElementById('confirm-layer-save-btn').onclick = async () => {
+            const btn = document.getElementById('confirm-layer-save-btn');
+            btn.disabled = true;
+            btn.textContent = 'Saving...';
+            try {
+                await submitReport();
+                document.getElementById('layer-save-confirm-modal').classList.add('hidden');
+                document.getElementById('layer-next-report-modal').classList.remove('hidden');
             } catch (err) {
                 console.error('Save report error:', err);
                 alert(err.message || 'Failed to save report');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Confirm & Save';
             }
+        };
+        document.getElementById('yes-another-report-btn').onclick = () => {
+            document.getElementById('layer-next-report-modal').classList.add('hidden');
+            resetLayerModal();
+        };
+        document.getElementById('no-more-report-btn').onclick = () => {
+            document.getElementById('layer-next-report-modal').classList.add('hidden');
+            closeLayerModal();
+            refreshLayerUI();
+        };
+        document.getElementById('close-layer-next-report-btn').onclick = () => {
+            document.getElementById('layer-next-report-modal').classList.add('hidden');
+            closeLayerModal();
+            refreshLayerUI();
         };
         const uploadBldgModal = document.getElementById('upload-bldg-report-modal');
         const closeUploadBldgModal = () => uploadBldgModal.classList.add('hidden');
@@ -1268,6 +1667,9 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
             }
         };
 
+let buildingViewBuildings = [];
+        let selectedBuildingViewId = null;
+
         async function loadBuildingViewTabs() {
             const container = document.getElementById('building-view-tabs');
             if (!container) return;
@@ -1275,6 +1677,7 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                 const res = await fetch('/api/layer-buildings-reports/buildings/active', { headers: getAuthHeaders() });
                 if (!res.ok) throw new Error('Failed to fetch buildings');
                 const buildings = await res.json();
+                buildingViewBuildings = buildings;
                 if (!buildings.length) {
                     container.innerHTML = '<span style="color: #64748b; font-size: 14px;">No active buildings</span>';
                     return;
@@ -1286,11 +1689,149 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                     tab.addEventListener('click', () => {
                         container.querySelectorAll('.modal-tab').forEach(t => t.classList.remove('active'));
                         tab.classList.add('active');
+                        selectedBuildingViewId = tab.dataset.building;
+                        loadBuildingViewTable(selectedBuildingViewId);
                     });
                 });
+                selectedBuildingViewId = buildings[0].building_id;
+                loadBuildingViewTable(selectedBuildingViewId);
             } catch (err) {
                 console.error('Failed to load building view tabs', err);
                 container.innerHTML = '<span style="color: #e74c3c; font-size: 14px;">Failed to load buildings</span>';
+            }
+        }
+
+        async function loadBuildingViewTable(buildingId) {
+            const tbody = document.getElementById('building-view-body');
+            if (!tbody || !buildingId) return;
+            tbody.innerHTML = '<tr><td colspan="35" style="text-align:center; color:#64748b;">Loading...</td></tr>';
+            try {
+                const building = buildingViewBuildings.find(b => String(b.building_id) === String(buildingId)) || {};
+                const totalPopulation = parseFloat(String(building.total_population || '0').replace(/,/g, '')) || 0;
+                const dateOfArrival = building.date_of_arrival ? new Date(String(building.date_of_arrival).slice(0,10) + 'T00:00:00') : null;
+                const arrivalAgeDays = (() => {
+                    const s = String(building.age_of_arrival || '').trim();
+                    const m = s.match(/^(\d+)\s*-\s*(\d+)$/);
+                    if (m) return parseInt(m[1], 10) * 7 + parseInt(m[2], 10);
+                    const n = parseInt(s, 10);
+                    return isNaN(n) ? 0 : n;
+                })();
+
+                const [reportsRes, feedsRes] = await Promise.all([
+                    fetch('/api/layer-buildings-reports', { headers: getAuthHeaders() }),
+                    fetch(`/api/layer-buildings-reports/feeds-consumed/${encodeURIComponent(buildingId)}`, { headers: getAuthHeaders() })
+                ]);
+                const allReports = reportsRes.ok ? await reportsRes.json() : [];
+                const feedsRecords = feedsRes.ok ? await feedsRes.json() : [];
+                const reports = (allReports || [])
+                    .filter(r => String(r.building_id) === String(buildingId))
+                    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+
+                const feedsByDate = {};
+                (feedsRecords || []).forEach(rec => {
+                    const d = new Date(rec.last_updated);
+                    const key = isNaN(d.getTime()) ? String(rec.last_updated).slice(0, 10) : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+if (!key) return;
+                    if (!feedsByDate[key]) feedsByDate[key] = [];
+                    feedsByDate[key].push(rec);
+                });
+
+                const reportRows = [];
+                let cumulativeLoss = 0;
+                let prevElectric = null;
+                let prevWater = null;
+                reports.forEach(r => {
+                    const mortality = (Number(r.morta_normal) || 0) + (Number(r.morta_sipon) || 0) + (Number(r.morta_prolapse) || 0) + (Number(r.morta_others) || 0) + (Number(r.morta_culled) || 0);
+                    const popLeftAfter = Math.max(totalPopulation - (cumulativeLoss + mortality), 0);
+                    cumulativeLoss += mortality;
+
+                    const electric = parseFloat(String(r.electricity_reading || '0').replace(/,/g, '')) || 0;
+                    const water = parseFloat(String(r.water_reading || '0').replace(/,/g, '')) || 0;
+                    const electricUsage = (prevElectric !== null) ? (electric - prevElectric) : null;
+                    const waterUsage = (prevWater !== null) ? (water - prevWater) : null;
+                    prevElectric = electric;
+                    prevWater = water;
+
+                    const production = parseFloat(String(r.production_reading || '0').replace(/,/g, '')) || 0;
+                    const prodPct = popLeftAfter > 0 ? (production / popLeftAfter * 100) : null;
+
+                    const reportDate = (() => {
+                        const d = new Date(r.date);
+                        if (isNaN(d.getTime())) return String(r.date).slice(0, 10);
+                        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                    })();
+                    const feeds = feedsByDate[reportDate] || [];
+const feedTypes = [...new Set(feeds.map(f => f.category).filter(Boolean))].join(', ');
+            const feedKilos = feeds.reduce((s, f) => s + Math.abs(parseFloat(f.quantity) || 0), 0);
+            const avgFeed = (popLeftAfter > 0 && feedKilos > 0) ? (feedKilos / popLeftAfter) : null;
+            const feedCreatedBy = [...new Set(feeds.map(f => f.created_by).filter(Boolean))].join(', ') || '-';
+
+                    const ageDays = dateOfArrival ? (arrivalAgeDays + Math.floor((new Date(reportDate + 'T00:00:00') - dateOfArrival) / 86400000) - 1) : null;
+
+                    const meds = (r.medications || []).slice(0, 3);
+                    const med = (i) => meds[i] || null;
+
+                    reportRows.push({
+                        date: reportDate,
+                        age: ageDays !== null ? `${Math.floor(ageDays / 7)}-${String(ageDays % 7).padStart(2, '0')}` : '-',
+                        normal: r.morta_normal ?? '-',
+                        sipon: r.morta_sipon ?? '-',
+                        prolapse: r.morta_prolapse ?? '-',
+                        others: r.morta_others ?? '-',
+                        culled: r.morta_culled ?? '-',
+                        totalMortality: mortality,
+                        population: popLeftAfter,
+                        meds: [med(0), med(1), med(2)],
+                        electricMeter: r.electricity_reading ?? '-',
+                        electricUsage: electricUsage !== null ? Math.round(electricUsage * 100) / 100 : '-',
+                        waterMeter: r.water_reading ?? '-',
+                        waterConsumption: waterUsage !== null ? Math.round(waterUsage * 100) / 100 : '-',
+                        productionPcs: r.production_reading ?? '-',
+                        productionPct: prodPct !== null ? prodPct.toFixed(2) + '%' : '-',
+                        feedType: feedTypes || '-',
+                        feedKilos: feedKilos > 0 ? Math.round(feedKilos * 100) / 100 : '-',
+                        avgFeed: avgFeed !== null ? Math.round(avgFeed * 10000) / 10000 : '-',
+                        reportCreatedBy: r.created_by || '-',
+                        feedCreatedBy: feedCreatedBy
+                    });
+                });
+
+                reportRows.reverse();
+                tbody.innerHTML = reportRows.map(row => `
+                    <tr>
+                        <td>${row.date}</td>
+                        <td>${row.age}</td>
+                        <td>${row.normal}</td>
+                        <td>${row.sipon}</td>
+                        <td>${row.prolapse}</td>
+                        <td>${row.others}</td>
+                        <td>${row.culled}</td>
+                        <td class="highlight-col" style="font-weight:bold">${row.totalMortality}</td>
+                        <td>${row.population}</td>
+                        ${[0,1,2].map(i => {
+                            const m = row.meds[i];
+                            return `<td>${escapeHtml(m?.medication_type || '-')}</td>
+                                    <td>${escapeHtml(m?.quantity ?? '-')}</td>
+                                    <td>${escapeHtml(m?.unit ?? '-')}</td>
+                                    <td>${escapeHtml(m?.time_start ?? '-')}</td>
+                                    <td>${escapeHtml(m?.time_finish ?? '-')}</td>`;
+                        }).join('')}
+                        <td>${row.electricMeter}</td>
+                        <td class="highlight-col">${row.electricUsage}</td>
+                        <td>${row.waterMeter}</td>
+                        <td class="highlight-col">${row.waterConsumption}</td>
+                        <td>${row.productionPcs}</td>
+                        <td class="highlight-col">${row.productionPct}</td>
+                        <td>${escapeHtml(row.reportCreatedBy)}</td>
+                        <td>${escapeHtml(row.feedType)}</td>
+                        <td>${row.feedKilos}</td>
+                        <td class="highlight-col">${row.avgFeed}</td>
+                        <td>${escapeHtml(row.feedCreatedBy)}</td>
+                    </tr>
+                `).join('') || '<tr><td colspan="35" style="text-align:center; color:#64748b;">No reports found</td></tr>';
+            } catch (err) {
+                console.error('Failed to load building view table', err);
+                tbody.innerHTML = '<tr><td colspan="35" style="text-align:center; color:#e74c3c;">Failed to load data</td></tr>';
             }
         }
 
@@ -1409,6 +1950,7 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
             }
         })();
         loadBuildingViewTabs();
+        loadLayerCards();
         loadMassVaccSchedule();
     }
 

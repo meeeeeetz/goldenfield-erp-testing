@@ -58,7 +58,7 @@ router.get('/:id', async (req, res) => {
 
 router.post('/', async (req, res) => {
     try {
-        const result = await controller.addOrder(req.body);
+        const result = await controller.addOrder(req.body, req.user);
         res.status(201).json(result);
     } catch (error) {
         res.status(500).json({ error: error.message });
@@ -186,7 +186,7 @@ router.post('/bulk', async (req, res) => {
         if (!Array.isArray(rows) || rows.length === 0) {
             return res.status(400).json({ error: 'rows array is required' });
         }
-        const result = await controller.bulkUploadOrders(rows);
+        const result = await controller.bulkUploadOrders(rows, req.user);
         res.status(201).json({ message: `Bulk upload completed: ${result.length} orders saved`, orders: result });
     } catch (error) {
         res.status(500).json({ error: error.message });

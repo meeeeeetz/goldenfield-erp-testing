@@ -40,6 +40,7 @@ const electricBillRoutes = require('./routes/purchasingRoutes/electricBillRoutes
 const orderFeedsRoutes = require('./routes/purchasingRoutes/order-feeds-routes');
 const feedsSupplierRoutes = require('./routes/purchasingRoutes/feeds-supplier-routes');
 const feedTypeRoutes = require('./routes/purchasingRoutes/feed-type-routes');
+const feedInventoryRoutes = require('./routes/purchasingRoutes/feed-inventory-routes');
 const orderFeedsRepaymentRoutes = require('./routes/purchasingRoutes/order-feeds-repayment-routes');
 const eggTraySupplierRoutes = require('./routes/purchasingRoutes/egg-tray-supplier-routes');
 const eggTrayTypeRoutes = require('./routes/purchasingRoutes/egg-tray-type-routes');
@@ -175,6 +176,7 @@ app.use('/api/electric-bills', electricBillRoutes);
 app.use('/api/order-feeds', orderFeedsRoutes);
 app.use('/api/feeds-suppliers', feedsSupplierRoutes);
 app.use('/api/feed-types', feedTypeRoutes);
+app.use('/api/feed-inventory', feedInventoryRoutes);
 app.use('/api/order-feeds-repayment', orderFeedsRepaymentRoutes);
 app.use('/api/egg-tray-suppliers', eggTraySupplierRoutes);
 app.use('/api/egg-tray-types', eggTrayTypeRoutes);

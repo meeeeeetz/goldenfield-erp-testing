@@ -758,6 +758,45 @@ class BatchPayrollController {
             [employeeId, dateFrom, dateTo]
         );
     }
+
+    async deleteBatchPayroll(batchReference) {
+        const client = await this.db.connect();
+        try {
+            await client.query('BEGIN');
+
+            const batchResult = await client.query(
+                'SELECT batch_payroll_id, status FROM batch_payroll WHERE batch_reference = $1',
+                [batchReference]
+            );
+            if (batchResult.rows.length === 0) {
+                throw new Error('Batch not found');
+            }
+            if (batchResult.rows[0].status !== 'Pending') {
+                throw new Error('Only Pending batches can be deleted');
+            }
+
+            const batchId = batchResult.rows[0].batch_payroll_id;
+
+            await client.query(
+                `UPDATE payroll SET status = 'Deleted', updated_at = CURRENT_TIMESTAMP
+                 WHERE payroll_id IN (SELECT payroll_id FROM batch_payroll_items WHERE batch_payroll_id = $1)`,
+                [batchId]
+            );
+
+            await client.query(
+                `UPDATE batch_payroll SET status = 'Deleted', updated_at = CURRENT_TIMESTAMP WHERE batch_payroll_id = $1`,
+                [batchId]
+            );
+
+            await client.query('COMMIT');
+            return { success: true, message: 'Batch deleted successfully' };
+        } catch (err) {
+            await client.query('ROLLBACK');
+            throw err;
+        } finally {
+            client.release();
+        }
+    }
 }
 
 module.exports = BatchPayrollController;

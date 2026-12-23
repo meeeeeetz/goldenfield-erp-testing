@@ -11,7 +11,7 @@ router.use(requireModulePermission('purchasing-feeds'));
 router.get('/next-id', async (req, res) => {
     try {
         const nextId = await controller.getNextFeedUseId();
-        res.json({ feed_use_id: nextId });
+        res.json({ feuse_id: nextId });
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
@@ -23,7 +23,7 @@ router.post('/bulk', async (req, res) => {
         if (!Array.isArray(rows) || rows.length === 0) {
             return res.status(400).json({ error: 'rows array is required' });
         }
-        const result = await controller.bulkAddFeedInventory(rows);
+        const result = await controller.bulkAddFeedInventory(rows, req.user, req.body.start_feuse_id);
         res.status(201).json({ message: `Saved ${result.length} feed inventory records`, records: result });
     } catch (error) {
         res.status(500).json({ error: error.message });
@@ -34,6 +34,15 @@ router.get('/summary', async (req, res) => {
     try {
         const summary = await controller.getFeedInventorySummary();
         res.json(summary);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+router.get('/usage', async (req, res) => {
+    try {
+        const usage = await controller.getFeedUsage();
+        res.json(usage);
     } catch (error) {
         res.status(500).json({ error: error.message });
     }

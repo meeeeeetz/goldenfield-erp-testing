@@ -214,9 +214,17 @@ ModuleComponents['purchasing-feeds'] = (container) => {
                         </table>
                     </div>
                     <div class="pagination" id="feeds-repayment-pagination">
+                        <button class="page-btn" id="feeds-repayment-first-btn">&laquo; 1st</button>
                         <button class="page-btn" id="feeds-repayment-prev-btn">&laquo; Prev</button>
                         <button class="page-btn active" id="feeds-repayment-page-1">1</button>
+                        <button class="page-btn" id="feeds-repayment-page-2">2</button>
+                        <button class="page-btn" id="feeds-repayment-page-3">3</button>
+                        <button class="page-btn" id="feeds-repayment-page-4">4</button>
+                        <button class="page-btn" id="feeds-repayment-page-5">5</button>
+                        <button class="page-btn" id="feeds-repayment-page-6">6</button>
+                        <button class="page-btn" id="feeds-repayment-page-7">7</button>
                         <button class="page-btn" id="feeds-repayment-next-btn">Next &raquo;</button>
+                        <button class="page-btn" id="feeds-repayment-last-btn">Last &raquo;</button>
                     </div>
                 </div>
                 <div class="bottom-cards-row">
@@ -296,6 +304,48 @@ ModuleComponents['purchasing-feeds'] = (container) => {
                             <button class="page-btn" id="feed-types-next-btn">Next &raquo;</button>
                             <button class="page-btn" id="feed-types-last-btn">Last &raquo;</button>
                         </div>
+                    </div>
+                </div>
+                <div class="card graph-placeholder feeds-usage-card">
+                    <h3>Feeds Usage</h3>
+                    <div class="table-wrap">
+                        <table class="data-table product-table">
+                            <thead>
+                                <tr>
+                                    <th>Feeds Use ID</th>
+                                    <th>Source (Consumption)</th>
+                                    <th>Building Tracker</th>
+                                    <th>Category</th>
+                                    <th>Driver</th>
+                                    <th>Feed Time</th>
+                                </tr>
+                            </thead>
+                            <tbody id="feeds-usage-table-body">
+                                <tr class="empty-row"><td colspan="6" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                                <tr class="empty-row"><td colspan="6" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                                <tr class="empty-row"><td colspan="6" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                                <tr class="empty-row"><td colspan="6" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                                <tr class="empty-row"><td colspan="6" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                                <tr class="empty-row"><td colspan="6" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                                <tr class="empty-row"><td colspan="6" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                                <tr class="empty-row"><td colspan="6" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                                <tr class="empty-row"><td colspan="6" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                                <tr class="empty-row"><td colspan="6" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="pagination" id="feeds-usage-pagination">
+                        <button class="page-btn" id="feeds-usage-first-btn">&laquo; 1st</button>
+                        <button class="page-btn" id="feeds-usage-prev-btn">&laquo; Prev</button>
+                        <button class="page-btn active" id="feeds-usage-page-1">1</button>
+                        <button class="page-btn" id="feeds-usage-page-2">2</button>
+                        <button class="page-btn" id="feeds-usage-page-3">3</button>
+                        <button class="page-btn" id="feeds-usage-page-4">4</button>
+                        <button class="page-btn" id="feeds-usage-page-5">5</button>
+                        <button class="page-btn" id="feeds-usage-page-6">6</button>
+                        <button class="page-btn" id="feeds-usage-page-7">7</button>
+                        <button class="page-btn" id="feeds-usage-next-btn">Next &raquo;</button>
+                        <button class="page-btn" id="feeds-usage-last-btn">Last &raquo;</button>
                     </div>
                 </div>
                 <div id="feed-modal" class="modal hidden">
@@ -804,6 +854,7 @@ ModuleComponents['purchasing-feeds'] = (container) => {
                                     <th style="padding: 6px 8px;">Quantity</th>
                                     <th style="padding: 6px 8px;">Driver</th>
                                     <th style="padding: 6px 8px;">Time</th>
+                                    <th style="padding: 6px 8px; text-align: center;">Action</th>
                                 </tr>
                             </thead>
                             <tbody id="feeds-use-tbody">
@@ -816,6 +867,8 @@ ModuleComponents['purchasing-feeds'] = (container) => {
                             #feeds-use-tbody .building-select { width: 100%; border-radius: 0; border: 1px solid #D6D6D6; padding: 6px 8px; font-size: 13px; box-sizing: border-box; }
                             #feeds-use-tbody .building-name-cell { padding: 6px 8px; font-size: 13px; color: #1a1f2e; font-weight: 500; }
                             #feeds-use-tbody .feeds-type-select { width: 100%; border-radius: 0; border: 1px solid #D6D6D6; padding: 6px 8px; font-size: 13px; box-sizing: border-box; }
+                            #feeds-use-tbody .feeds-use-delete-btn { padding: 6px 8px; border: none; background: transparent; color: #e74c3c; cursor: pointer; line-height: 1; }
+                            #feeds-use-tbody .feeds-use-delete-btn:hover { color: #b03a2e; }
                         </style>
                     </div>
                     <div class="modal-tab-actions" style="margin-top: 16px;">
@@ -2898,6 +2951,8 @@ ModuleComponents['purchasing-feeds'] = (container) => {
         var feedsTransactionSortState = { col: null, dir: 1 };
 
         var feedsRepaymentData = [];
+        var feedsRepaymentCurrentPage = 1;
+        var FEEDS_REPAYMENT_PER_PAGE = 10;
         var feedsRepaymentSortState = { col: null, dir: 1 };
 
         async function loadFeedsRepaymentTable() {
@@ -2910,6 +2965,7 @@ ModuleComponents['purchasing-feeds'] = (container) => {
                 });
                 if (!res.ok) throw new Error('Failed to fetch repayments');
                 feedsRepaymentData = await res.json();
+                feedsRepaymentCurrentPage = 1;
                 renderFeedsRepaymentTable();
             } catch (err) {
                 console.error('Failed to load repayments', err);
@@ -2939,12 +2995,21 @@ ModuleComponents['purchasing-feeds'] = (container) => {
                 });
             }
 
-            if (sortedData.length === 0) {
+            const totalPages = Math.max(1, Math.ceil(sortedData.length / FEEDS_REPAYMENT_PER_PAGE));
+            if (feedsRepaymentCurrentPage > totalPages) feedsRepaymentCurrentPage = totalPages;
+            if (feedsRepaymentCurrentPage < 1) feedsRepaymentCurrentPage = 1;
+
+            const start = (feedsRepaymentCurrentPage - 1) * FEEDS_REPAYMENT_PER_PAGE;
+            const end = start + FEEDS_REPAYMENT_PER_PAGE;
+            const pageData = sortedData.slice(start, end);
+
+            if (pageData.length === 0) {
                 tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;">No data found</td></tr>';
+                renderFeedsRepaymentPagination(totalPages);
                 return;
             }
 
-            tbody.innerHTML = sortedData.map(r => `
+            tbody.innerHTML = pageData.map(r => `
                 <tr>
                     <td>${r.repayment_id || '-'}</td>
                     <td>${r.order_id || '-'}</td>
@@ -2956,6 +3021,13 @@ ModuleComponents['purchasing-feeds'] = (container) => {
                     <td>${formatBankSource(r.bank_code || r.bank_source || '-')}</td>
                 </tr>
             `).join('');
+
+            const emptyRows = FEEDS_REPAYMENT_PER_PAGE - pageData.length;
+            for (let i = 0; i < emptyRows; i++) {
+                tbody.innerHTML += `<tr><td colspan="8" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>`;
+            }
+
+            renderFeedsRepaymentPagination(totalPages);
 
             const repaymentTable = document.querySelector('.feeds-transaction-repayment-card table.data-table');
             if (repaymentTable) {
@@ -2969,6 +3041,216 @@ ModuleComponents['purchasing-feeds'] = (container) => {
                         const arrow = activeHeader.querySelector('.sort-arrow');
                         if (arrow) arrow.textContent = feedsRepaymentSortState.dir === 1 ? '▲' : '▼';
                     }
+                }
+            }
+        }
+
+        function renderFeedsRepaymentPagination(totalPages) {
+            const container = document.getElementById('feeds-repayment-pagination');
+            if (!container) return;
+
+            let html = '';
+            html += `<button class="page-btn" id="feeds-repayment-first-btn" ${feedsRepaymentCurrentPage === 1 || totalPages <= 1 ? 'disabled' : ''}>&laquo; 1st</button>`;
+            html += `<button class="page-btn" id="feeds-repayment-prev-btn" ${feedsRepaymentCurrentPage === 1 || totalPages <= 1 ? 'disabled' : ''}>&laquo; Prev</button>`;
+
+            if (totalPages <= 7) {
+                for (let i = 1; i <= totalPages; i++) {
+                    html += `<button class="page-btn ${i === feedsRepaymentCurrentPage ? 'active' : ''}" id="feeds-repayment-page-${i}">${i}</button>`;
+                }
+            } else {
+                let startPage = Math.max(1, feedsRepaymentCurrentPage - 3);
+                let endPage = Math.min(totalPages, feedsRepaymentCurrentPage + 3);
+                if (feedsRepaymentCurrentPage <= 4) {
+                    startPage = 1;
+                    endPage = 7;
+                } else if (feedsRepaymentCurrentPage >= totalPages - 3) {
+                    startPage = totalPages - 6;
+                    endPage = totalPages;
+                }
+                for (let i = startPage; i <= endPage; i++) {
+                    html += `<button class="page-btn ${i === feedsRepaymentCurrentPage ? 'active' : ''}" id="feeds-repayment-page-${i}">${i}</button>`;
+                }
+            }
+
+            html += `<button class="page-btn" id="feeds-repayment-next-btn" ${feedsRepaymentCurrentPage >= totalPages || totalPages <= 1 ? 'disabled' : ''}>Next &raquo;</button>`;
+            html += `<button class="page-btn" id="feeds-repayment-last-btn" ${feedsRepaymentCurrentPage >= totalPages || totalPages <= 1 ? 'disabled' : ''}>Last &raquo;</button>`;
+
+            container.innerHTML = html;
+
+            document.getElementById('feeds-repayment-first-btn')?.addEventListener('click', () => {
+                if (feedsRepaymentCurrentPage !== 1 && totalPages > 1) {
+                    feedsRepaymentCurrentPage = 1;
+                    renderFeedsRepaymentTable();
+                }
+            });
+
+            document.getElementById('feeds-repayment-prev-btn')?.addEventListener('click', () => {
+                if (feedsRepaymentCurrentPage > 1 && totalPages > 1) {
+                    feedsRepaymentCurrentPage--;
+                    renderFeedsRepaymentTable();
+                }
+            });
+
+            document.getElementById('feeds-repayment-next-btn')?.addEventListener('click', () => {
+                if (feedsRepaymentCurrentPage < totalPages && totalPages > 1) {
+                    feedsRepaymentCurrentPage++;
+                    renderFeedsRepaymentTable();
+                }
+            });
+
+            document.getElementById('feeds-repayment-last-btn')?.addEventListener('click', () => {
+                if (feedsRepaymentCurrentPage !== totalPages && totalPages > 1) {
+                    feedsRepaymentCurrentPage = totalPages;
+                    renderFeedsRepaymentTable();
+                }
+            });
+
+            for (let i = 1; i <= totalPages; i++) {
+                const btn = document.getElementById(`feeds-repayment-page-${i}`);
+                if (btn) {
+                    btn.addEventListener('click', () => {
+                        feedsRepaymentCurrentPage = i;
+                        renderFeedsRepaymentTable();
+                    });
+                }
+            }
+        }
+
+        var feedsUsageData = [];
+        var feedsUsageCurrentPage = 1;
+        var FEEDS_USAGE_PER_PAGE = 10;
+
+        async function loadFeedsUsage() {
+            const tbody = document.getElementById('feeds-usage-table-body');
+            if (!tbody) return;
+
+            try {
+                const res = await fetch('/api/feed-inventory/usage', {
+                    headers: { 'Authorization': `Bearer ${localStorage.getItem('goldenfield_auth_token')}` }
+                });
+                if (!res.ok) throw new Error('Failed to fetch feeds usage');
+                feedsUsageData = await res.json();
+                feedsUsageCurrentPage = 1;
+                renderFeedsUsagePage();
+            } catch (err) {
+                console.error('Failed to load feeds usage', err);
+tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: #e74c3c;">Failed to load data</td></tr>';
+            }
+        }
+
+        function formatFeedTime(feedTime) {
+            if (!feedTime) return '-';
+            const value = String(feedTime);
+            const isoMatch = value.match(/T(\d{1,2}:\d{2})(?::\d{2})?/);
+            if (isoMatch) return isoMatch[1];
+            const simpleMatch = value.match(/^(\d{1,2}:\d{2})(?::\d{2})?/);
+            return simpleMatch ? simpleMatch[1] : value;
+        }
+
+        function renderFeedsUsagePage() {
+            const tbody = document.getElementById('feeds-usage-table-body');
+            if (!tbody) return;
+
+            const totalPages = Math.max(1, Math.ceil(feedsUsageData.length / FEEDS_USAGE_PER_PAGE));
+            if (feedsUsageCurrentPage > totalPages) feedsUsageCurrentPage = totalPages;
+            if (feedsUsageCurrentPage < 1) feedsUsageCurrentPage = 1;
+
+            const start = (feedsUsageCurrentPage - 1) * FEEDS_USAGE_PER_PAGE;
+            const end = start + FEEDS_USAGE_PER_PAGE;
+            const pageData = feedsUsageData.slice(start, end);
+
+            if (pageData.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">No feeds usage found</td></tr>';
+                renderFeedsUsagePagination(totalPages);
+                return;
+            }
+
+            tbody.innerHTML = pageData.map(r => `
+                <tr>
+                    <td>${r.feuse_id || r.feed_use_id || '-'}</td>
+                    <td>${r.source_type === 'consumption' ? 'Consumption' : (r.source_type || '-')}</td>
+                    <td>${r.building_tracking_receipt || '-'}</td>
+                    <td>${r.category || '-'}</td>
+                    <td>${r.driver || '-'}</td>
+                    <td>${formatFeedTime(r.feed_time)}</td>
+                </tr>
+            `).join('');
+
+            const emptyRows = FEEDS_USAGE_PER_PAGE - pageData.length;
+            for (let i = 0; i < emptyRows; i++) {
+                tbody.innerHTML += `<tr><td colspan="6" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>`;
+            }
+
+            renderFeedsUsagePagination(totalPages);
+        }
+
+        function renderFeedsUsagePagination(totalPages) {
+            const container = document.getElementById('feeds-usage-pagination');
+            if (!container) return;
+
+            let html = '';
+            html += `<button class="page-btn" id="feeds-usage-first-btn" ${feedsUsageCurrentPage === 1 || totalPages <= 1 ? 'disabled' : ''}>&laquo; 1st</button>`;
+            html += `<button class="page-btn" id="feeds-usage-prev-btn" ${feedsUsageCurrentPage === 1 || totalPages <= 1 ? 'disabled' : ''}>&laquo; Prev</button>`;
+
+            if (totalPages <= 7) {
+                for (let i = 1; i <= totalPages; i++) {
+                    html += `<button class="page-btn ${i === feedsUsageCurrentPage ? 'active' : ''}" id="feeds-usage-page-${i}">${i}</button>`;
+                }
+            } else {
+                let startPage = Math.max(1, feedsUsageCurrentPage - 3);
+                let endPage = Math.min(totalPages, feedsUsageCurrentPage + 3);
+                if (feedsUsageCurrentPage <= 4) {
+                    startPage = 1;
+                    endPage = 7;
+                } else if (feedsUsageCurrentPage >= totalPages - 3) {
+                    startPage = totalPages - 6;
+                    endPage = totalPages;
+                }
+                for (let i = startPage; i <= endPage; i++) {
+                    html += `<button class="page-btn ${i === feedsUsageCurrentPage ? 'active' : ''}" id="feeds-usage-page-${i}">${i}</button>`;
+                }
+            }
+
+            html += `<button class="page-btn" id="feeds-usage-next-btn" ${feedsUsageCurrentPage >= totalPages || totalPages <= 1 ? 'disabled' : ''}>Next &raquo;</button>`;
+            html += `<button class="page-btn" id="feeds-usage-last-btn" ${feedsUsageCurrentPage >= totalPages || totalPages <= 1 ? 'disabled' : ''}>Last &raquo;</button>`;
+
+            container.innerHTML = html;
+
+            document.getElementById('feeds-usage-first-btn')?.addEventListener('click', () => {
+                if (feedsUsageCurrentPage !== 1 && totalPages > 1) {
+                    feedsUsageCurrentPage = 1;
+                    renderFeedsUsagePage();
+                }
+            });
+
+            document.getElementById('feeds-usage-prev-btn')?.addEventListener('click', () => {
+                if (feedsUsageCurrentPage > 1 && totalPages > 1) {
+                    feedsUsageCurrentPage--;
+                    renderFeedsUsagePage();
+                }
+            });
+
+            document.getElementById('feeds-usage-next-btn')?.addEventListener('click', () => {
+                if (feedsUsageCurrentPage < totalPages && totalPages > 1) {
+                    feedsUsageCurrentPage++;
+                    renderFeedsUsagePage();
+                }
+            });
+
+            document.getElementById('feeds-usage-last-btn')?.addEventListener('click', () => {
+                if (feedsUsageCurrentPage !== totalPages && totalPages > 1) {
+                    feedsUsageCurrentPage = totalPages;
+                    renderFeedsUsagePage();
+                }
+            });
+
+            for (let i = 1; i <= totalPages; i++) {
+                const btn = document.getElementById(`feeds-usage-page-${i}`);
+                if (btn) {
+                    btn.addEventListener('click', () => {
+                        feedsUsageCurrentPage = i;
+                        renderFeedsUsagePage();
+                    });
                 }
             }
         }
@@ -3230,6 +3512,7 @@ ModuleComponents['purchasing-feeds'] = (container) => {
 
         loadFeedsTransactionTable();
         loadFeedsRepaymentTable();
+        loadFeedsUsage();
         loadOutstandingBalance();
         loadFeedInventorySummary();
 
@@ -3796,7 +4079,7 @@ ModuleComponents['purchasing-feeds'] = (container) => {
             
             tbody.innerHTML = '';
             if (!buildings.length) {
-                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color: #999;">No active buildings</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: #999;">No active buildings</td></tr>';
                 return;
             }
             
@@ -3817,18 +4100,38 @@ ModuleComponents['purchasing-feeds'] = (container) => {
                     <td><input type="number" class="modal-input" placeholder="Qty" /></td>
                     <td><input type="text" class="modal-input" placeholder="Driver" /></td>
                     <td><input type="time" class="modal-input" /></td>
+                    <td style="text-align: center;">
+                        <button type="button" class="feeds-use-delete-btn" aria-label="Delete row" title="Delete row">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                        </button>
+                    </td>
                 `;
+                tr.querySelector('.feeds-use-delete-btn').addEventListener('click', () => tr.remove());
                 tbody.appendChild(tr);
             });
         } catch (err) {
             console.error('Failed to load row data for feeds use', err);
-            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color: #e74c3c;">Failed to load data</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: #e74c3c;">Failed to load data</td></tr>';
         }
     };
 
     if (recordFeedsUseBtn && recordFeedsUseModal) {
         recordFeedsUseBtn.addEventListener('click', async () => {
             await populateRowData();
+            const idInput = document.getElementById('feeds-use-transaction-id');
+            if (idInput) {
+                try {
+                    const idRes = await fetch('/api/feed-inventory/next-id', {
+                        headers: { 'Authorization': `Bearer ${localStorage.getItem('goldenfield_auth_token')}` }
+                    });
+                    if (idRes.ok) {
+                        const idData = await idRes.json();
+                        idInput.value = idData.feuse_id || idData.feed_use_id || idInput.value;
+                    }
+                } catch (err) {
+                    console.error('Failed to fetch next FeUseID', err);
+                }
+            }
             recordFeedsUseModal.classList.remove('hidden');
         });
     }
@@ -3895,7 +4198,10 @@ ModuleComponents['purchasing-feeds'] = (container) => {
                         'Content-Type': 'application/json',
                         'Authorization': `Bearer ${localStorage.getItem('goldenfield_auth_token')}`
                     },
-                    body: JSON.stringify({ rows: feedInventoryRows })
+                    body: JSON.stringify({
+                        rows: feedInventoryRows,
+                        start_feuse_id: document.getElementById('feeds-use-transaction-id')?.value || null
+                    })
                 });
 
                 if (!res.ok) {
@@ -3904,6 +4210,7 @@ ModuleComponents['purchasing-feeds'] = (container) => {
                 }
 
                 await loadFeedInventorySummary();
+                await loadFeedsUsage();
                 alert('Feeds consumed recorded successfully');
                 document.getElementById('record-feeds-use-modal').classList.add('hidden');
             } catch (err) {

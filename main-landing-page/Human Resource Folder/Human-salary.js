@@ -99,9 +99,11 @@ ModuleComponents['hr-salary'] = (container) => {
                     </table>
                 </div>
                 <div class="pagination" id="salary-overview-pagination">
+                    <button class="page-btn" id="salary-overview-first-btn" disabled>&laquo; 1st</button>
                     <button class="page-btn" id="salary-overview-prev-btn" disabled>&laquo; Prev</button>
                     <button class="page-btn active" id="salary-overview-page-1">1</button>
                     <button class="page-btn" id="salary-overview-next-btn">Next &raquo;</button>
+                    <button class="page-btn" id="salary-overview-last-btn" disabled>Last &raquo;</button>
                 </div>
             </div>
 
@@ -150,6 +152,13 @@ ModuleComponents['hr-salary'] = (container) => {
                             <tr><td colspan="27" style="text-align: center; padding: 20px; color: #999;">Loading...</td></tr>
                         </tbody>
                     </table>
+                </div>
+                <div class="pagination" id="salary-history-pagination">
+                    <button class="page-btn" id="salary-history-first-btn" disabled>&laquo; 1st</button>
+                    <button class="page-btn" id="salary-history-prev-btn" disabled>&laquo; Prev</button>
+                    <button class="page-btn active" id="salary-history-page-1">1</button>
+                    <button class="page-btn" id="salary-history-next-btn">Next &raquo;</button>
+                    <button class="page-btn" id="salary-history-last-btn" disabled>Last &raquo;</button>
                 </div>
             </div>
 
@@ -605,10 +614,10 @@ ModuleComponents['hr-salary'] = (container) => {
                                                     <td style="padding: 6px 0; color: #000; font-size: 12px;">Total Gross Deductions</td>
                                                     <td id="payslip-total-deductions" style="padding: 6px 0; text-align: right; color: #000; font-size: 12px;">-</td>
                                                 </tr>
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                </div>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
                                 <div style="background: #f9f9f9; border: 1px solid #e5e5e5; padding: 10px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
                                     <div style="font-weight: 700; color: #000; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;">Net Pay</div>
                                     <div id="payslip-net-pay" style="font-weight: 700; color: #000; font-size: 14px;">-</div>
@@ -757,10 +766,10 @@ ModuleComponents['hr-salary'] = (container) => {
                             </thead>
                             <tbody id="batch-salary-tbody">
                                 <tr><td colspan="24" style="text-align: center; padding: 20px; color: #999;">Select department, employees, and date range, then click Compute</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
+                        </tbody>
+                    </table>
                 </div>
+            </div>
             </div>
         </div>
     `;
@@ -1459,7 +1468,7 @@ function initializeModule(contentArea) {
 
     let historyPayrolls = [];
     let historyCurrentPage = 1;
-    const historyRowsPerPage = 10;
+    const historyRowsPerPage = 15;
     let historySearchQuery = '';
 
     function renderOverviewPagination() {
@@ -1512,39 +1521,66 @@ function initializeModule(contentArea) {
         const pagination = document.getElementById('salary-overview-pagination');
         if (!pagination) return;
         let buttonsHtml = '';
-        if (overviewCurrentPage > 1) {
-            buttonsHtml += `<button class="page-btn" id="salary-overview-prev-btn">&laquo; Prev</button>`;
+        const disabled = totalPages <= 1;
+        buttonsHtml += `<button class="page-btn" id="salary-overview-first-btn" ${overviewCurrentPage === 1 || disabled ? 'disabled' : ''}>&laquo; 1st</button>`;
+        buttonsHtml += `<button class="page-btn" id="salary-overview-prev-btn" ${overviewCurrentPage === 1 || disabled ? 'disabled' : ''}>&laquo; Prev</button>`;
+
+        if (totalPages <= 7) {
+            for (let i = 1; i <= totalPages; i++) {
+                buttonsHtml += `<button class="page-btn ${i === overviewCurrentPage ? 'active' : ''}" id="salary-overview-page-${i}">${i}</button>`;
+            }
         } else {
-            buttonsHtml += `<button class="page-btn" disabled>&laquo; Prev</button>`;
-        }
-        let startPage = 1;
-        let endPage = totalPages;
-        if (totalPages > 7) {
-            startPage = Math.max(1, overviewCurrentPage - Math.floor(7 / 2));
-            endPage = Math.min(totalPages, startPage + 7 - 1);
-            if (endPage - startPage + 1 < 7) {
-                startPage = Math.max(1, endPage - 7 + 1);
+            let startPage = Math.max(1, overviewCurrentPage - 3);
+            let endPage = Math.min(totalPages, overviewCurrentPage + 3);
+            if (overviewCurrentPage <= 4) {
+                startPage = 1;
+                endPage = 7;
+            } else if (overviewCurrentPage >= totalPages - 3) {
+                startPage = totalPages - 6;
+                endPage = totalPages;
+            }
+            for (let i = startPage; i <= endPage; i++) {
+                buttonsHtml += `<button class="page-btn ${i === overviewCurrentPage ? 'active' : ''}" id="salary-overview-page-${i}">${i}</button>`;
             }
         }
-        for (let i = startPage; i <= endPage; i++) {
-            buttonsHtml += `<button class="page-btn ${i === overviewCurrentPage ? 'active' : ''}" id="salary-overview-page-${i}">${i}</button>`;
-        }
-        if (overviewCurrentPage < totalPages) {
-            buttonsHtml += `<button class="page-btn" id="salary-overview-next-btn">Next &raquo;</button>`;
-        } else {
-            buttonsHtml += `<button class="page-btn" disabled>Next &raquo;</button>`;
-        }
+
+        buttonsHtml += `<button class="page-btn" id="salary-overview-next-btn" ${overviewCurrentPage >= totalPages || disabled ? 'disabled' : ''}>Next &raquo;</button>`;
+        buttonsHtml += `<button class="page-btn" id="salary-overview-last-btn" ${overviewCurrentPage >= totalPages || disabled ? 'disabled' : ''}>Last &raquo;</button>`;
+
         pagination.innerHTML = buttonsHtml;
+
+        document.getElementById('salary-overview-first-btn')?.addEventListener('click', () => {
+            if (overviewCurrentPage !== 1 && totalPages > 1) {
+                overviewCurrentPage = 1;
+                renderOverviewPagination();
+            }
+        });
         document.getElementById('salary-overview-prev-btn')?.addEventListener('click', () => {
-            if (overviewCurrentPage > 1) { overviewCurrentPage--; renderOverviewPagination(); }
+            if (overviewCurrentPage > 1 && totalPages > 1) {
+                overviewCurrentPage--;
+                renderOverviewPagination();
+            }
         });
         document.getElementById('salary-overview-next-btn')?.addEventListener('click', () => {
-            if (overviewCurrentPage < totalPages) { overviewCurrentPage++; renderOverviewPagination(); }
+            if (overviewCurrentPage < totalPages && totalPages > 1) {
+                overviewCurrentPage++;
+                renderOverviewPagination();
+            }
         });
-        for (let i = startPage; i <= endPage; i++) {
-            document.getElementById(`salary-overview-page-${i}`)?.addEventListener('click', () => {
-                overviewCurrentPage = i; renderOverviewPagination();
-            });
+        document.getElementById('salary-overview-last-btn')?.addEventListener('click', () => {
+            if (overviewCurrentPage !== totalPages && totalPages > 1) {
+                overviewCurrentPage = totalPages;
+                renderOverviewPagination();
+            }
+        });
+        for (let i = 1; i <= totalPages; i++) {
+            const btn = document.getElementById(`salary-overview-page-${i}`);
+            if (btn) {
+                btn.addEventListener('click', () => {
+                    overviewCurrentPage = i;
+                    renderOverviewPagination();
+                });
+            }
         }
     }
 
@@ -1608,39 +1644,66 @@ function initializeModule(contentArea) {
         const pagination = document.getElementById('salary-history-pagination');
         if (!pagination) return;
         let buttonsHtml = '';
-        if (historyCurrentPage > 1) {
-            buttonsHtml += `<button class="page-btn" id="salary-history-prev-btn">&laquo; Prev</button>`;
+        const disabled = totalPages <= 1;
+        buttonsHtml += `<button class="page-btn" id="salary-history-first-btn" ${historyCurrentPage === 1 || disabled ? 'disabled' : ''}>&laquo; 1st</button>`;
+        buttonsHtml += `<button class="page-btn" id="salary-history-prev-btn" ${historyCurrentPage === 1 || disabled ? 'disabled' : ''}>&laquo; Prev</button>`;
+
+        if (totalPages <= 7) {
+            for (let i = 1; i <= totalPages; i++) {
+                buttonsHtml += `<button class="page-btn ${i === historyCurrentPage ? 'active' : ''}" id="salary-history-page-${i}">${i}</button>`;
+            }
         } else {
-            buttonsHtml += `<button class="page-btn" disabled>&laquo; Prev</button>`;
-        }
-        let startPage = 1;
-        let endPage = totalPages;
-        if (totalPages > 7) {
-            startPage = Math.max(1, historyCurrentPage - Math.floor(7 / 2));
-            endPage = Math.min(totalPages, startPage + 7 - 1);
-            if (endPage - startPage + 1 < 7) {
-                startPage = Math.max(1, endPage - 7 + 1);
+            let startPage = Math.max(1, historyCurrentPage - 3);
+            let endPage = Math.min(totalPages, historyCurrentPage + 3);
+            if (historyCurrentPage <= 4) {
+                startPage = 1;
+                endPage = 7;
+            } else if (historyCurrentPage >= totalPages - 3) {
+                startPage = totalPages - 6;
+                endPage = totalPages;
+            }
+            for (let i = startPage; i <= endPage; i++) {
+                buttonsHtml += `<button class="page-btn ${i === historyCurrentPage ? 'active' : ''}" id="salary-history-page-${i}">${i}</button>`;
             }
         }
-        for (let i = startPage; i <= endPage; i++) {
-            buttonsHtml += `<button class="page-btn ${i === historyCurrentPage ? 'active' : ''}" id="salary-history-page-${i}">${i}</button>`;
-        }
-        if (historyCurrentPage < totalPages) {
-            buttonsHtml += `<button class="page-btn" id="salary-history-next-btn">Next &raquo;</button>`;
-        } else {
-            buttonsHtml += `<button class="page-btn" disabled>Next &raquo;</button>`;
-        }
+
+        buttonsHtml += `<button class="page-btn" id="salary-history-next-btn" ${historyCurrentPage >= totalPages || disabled ? 'disabled' : ''}>Next &raquo;</button>`;
+        buttonsHtml += `<button class="page-btn" id="salary-history-last-btn" ${historyCurrentPage >= totalPages || disabled ? 'disabled' : ''}>Last &raquo;</button>`;
+
         pagination.innerHTML = buttonsHtml;
+
+        document.getElementById('salary-history-first-btn')?.addEventListener('click', () => {
+            if (historyCurrentPage !== 1 && totalPages > 1) {
+                historyCurrentPage = 1;
+                renderHistoryPagination();
+            }
+        });
         document.getElementById('salary-history-prev-btn')?.addEventListener('click', () => {
-            if (historyCurrentPage > 1) { historyCurrentPage--; renderHistoryPagination(); }
+            if (historyCurrentPage > 1 && totalPages > 1) {
+                historyCurrentPage--;
+                renderHistoryPagination();
+            }
         });
         document.getElementById('salary-history-next-btn')?.addEventListener('click', () => {
-            if (historyCurrentPage < totalPages) { historyCurrentPage++; renderHistoryPagination(); }
+            if (historyCurrentPage < totalPages && totalPages > 1) {
+                historyCurrentPage++;
+                renderHistoryPagination();
+            }
         });
-        for (let i = startPage; i <= endPage; i++) {
-            document.getElementById(`salary-history-page-${i}`)?.addEventListener('click', () => {
-                historyCurrentPage = i; renderHistoryPagination();
-            });
+        document.getElementById('salary-history-last-btn')?.addEventListener('click', () => {
+            if (historyCurrentPage !== totalPages && totalPages > 1) {
+                historyCurrentPage = totalPages;
+                renderHistoryPagination();
+            }
+        });
+        for (let i = 1; i <= totalPages; i++) {
+            const btn = document.getElementById(`salary-history-page-${i}`);
+            if (btn) {
+                btn.addEventListener('click', () => {
+                    historyCurrentPage = i;
+                    renderHistoryPagination();
+                });
+            }
         }
     }
 
@@ -2992,6 +3055,7 @@ function initializeModule(contentArea) {
                     <td style="text-align: center; font-weight: 600; color: #16a34a;">${formatCurrency(batch.total_net_pay)}</td>
                     <td style="text-align: center;"><span style="background: ${batch.status === 'Paid' ? '#d4edda' : '#FFF3CD'}; color: ${batch.status === 'Paid' ? '#155724' : '#856404'}; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600;">${batch.status || 'Pending'}</span></td>
                     <td style="text-align: center; white-space: nowrap;">
+                        ${batch.status === 'Pending' ? `<button class="btn-reject delete-batch-btn" data-batch-reference="${batch.batch_reference}" style="padding: 4px 10px; font-size: 12px; cursor: pointer; background: #dc3545; color: white; border: none; border-radius: 4px; flex: 1; min-width: 70px; text-align: center;">Delete</button>` : ''}
                         <button class="btn-primary print-payroll-btn" data-batch-id="${batch.batch_reference || batch.id}" style="padding: 4px 10px; font-size: 12px; cursor: pointer; flex: 1; min-width: 70px; text-align: center;">Print</button>
                         <button class="btn-reject disburse-payroll-btn" data-batch-id="${batch.batch_payroll_id}" style="padding: 4px 10px; font-size: 12px; cursor: pointer; margin-left: 6px; background: #dc3545; color: white; border: none; border-radius: 4px; flex: 1; min-width: 70px; text-align: center;">Disburse</button>
                     </td>
@@ -3013,13 +3077,41 @@ function initializeModule(contentArea) {
 
     const batchPayrollTbody = document.getElementById('batch-payroll-tbody');
     if (batchPayrollTbody) {
-        batchPayrollTbody.addEventListener('click', (e) => {
+        batchPayrollTbody.addEventListener('click', async (e) => {
             const printBtn = e.target.closest('.print-payroll-btn');
-            if (!printBtn) return;
-            const batchId = printBtn.dataset.batchId;
-            if (!batchId) return;
-            if (typeof openBatchPrintPreviewForBatch === 'function') {
-                openBatchPrintPreviewForBatch(batchId, true);
+            if (printBtn) {
+                const batchId = printBtn.dataset.batchId;
+                if (!batchId) return;
+                if (typeof openBatchPrintPreviewForBatch === 'function') {
+                    openBatchPrintPreviewForBatch(batchId, true);
+                }
+                return;
+            }
+
+            const deleteBtn = e.target.closest('.delete-batch-btn');
+            if (!deleteBtn) return;
+            const batchReference = deleteBtn.dataset.batchReference;
+            if (!batchReference) return;
+
+            if (!confirm(`Are you sure you want to delete batch ${batchReference}? This will mark the batch and its payrolls as Deleted.`)) {
+                return;
+            }
+
+            try {
+                const res = await fetch(`/api/batch-payroll/${encodeURIComponent(batchReference)}/delete`, {
+                    method: 'POST'
+                });
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err.error || 'Failed to delete batch');
+                }
+                await res.json();
+                await loadBatchPayrolls();
+                await loadPendingPayrolls();
+                alert('Batch deleted successfully.');
+            } catch (err) {
+                console.error('Delete batch payroll error:', err);
+                alert(err.message || 'Failed to delete batch');
             }
         });
     }

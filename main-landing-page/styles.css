@@ -667,6 +667,21 @@ body {
     max-width: none;
 }
 
+.feeds-usage-card {
+    width: 100%;
+    max-width: none;
+}
+
+.feeds-usage-card .table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.feeds-usage-card .data-table {
+    width: 100%;
+    min-width: 900px;
+}
+
 .feeds-transaction-card .table-wrap {
     width: 100%;
     overflow-x: auto;
@@ -2130,7 +2145,18 @@ input[type="date"].modal-select {
 
 .modal-tab.active {
     color: #1a1f2e;
+    background: #f7f18b;
     border-bottom-color: #a88805;
+    font-weight: 700;
+}
+
+#building-view-table .highlight-col {
+    background-color: #fff8dc !important;
+    font-weight: 600;
+}
+#building-view-table th,
+#building-view-table td {
+    text-align: center;
 }
 
 .modal-tab-panel {
@@ -2800,6 +2826,10 @@ input[type="date"].modal-select {
     color: #1a1f2e;
     font-family: inherit;
     width: 120px;
+}
+
+.daily-layer-modal #report-date {
+    width: 180px;
 }
 
 .daily-layer-modal .drop-zone {

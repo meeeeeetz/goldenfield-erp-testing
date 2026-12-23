@@ -10,12 +10,21 @@ router.post('/confirm', async (req, res) => {
         if (!payroll_ids || !Array.isArray(payroll_ids) || payroll_ids.length === 0) {
             return res.status(400).json({ error: 'payroll_ids array is required' });
         }
-        const result = await controller.confirmBatchPayroll(payroll_ids, pay_period_start, pay_period_end);
-        res.status(201).json(result);
-    } catch (error) {
-        res.status(500).json({ error: error.message });
-    }
-});
+            const result = await controller.confirmBatchPayroll(payroll_ids, pay_period_start, pay_period_end);
+            res.status(201).json(result);
+        } catch (error) {
+            res.status(500).json({ error: error.message });
+        }
+    });
+
+    router.post('/:batchReference/delete', async (req, res) => {
+        try {
+            const result = await controller.deleteBatchPayroll(req.params.batchReference);
+            res.json(result);
+        } catch (error) {
+            res.status(400).json({ error: error.message });
+        }
+    });
 
 router.get('/', async (req, res) => {
     try {

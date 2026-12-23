@@ -27,6 +27,50 @@ router.get('/buildings/active', async (req, res) => {
     }
 });
 
+router.get('/by-building-date/:buildingId', async (req, res) => {
+    try {
+        const { date } = req.query;
+        if (!date) {
+            return res.status(400).json({ error: 'Date is required' });
+        }
+        const report = await controller.getReportByBuildingDate(req.params.buildingId, date);
+        res.json({ exists: Boolean(report), report: report || null });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+router.get('/previous/:buildingId', async (req, res) => {
+    try {
+        const now = new Date();
+        const date = req.query.date || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const report = await controller.getPreviousReport(req.params.buildingId, date);
+        if (report) {
+            res.json(report);
+        } else {
+            res.status(200).json({
+                id: null,
+                building_id: req.params.buildingId,
+                date,
+                electricity_reading: null,
+                water_reading: null,
+                production_reading: null
+            });
+        }
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+router.get('/feeds-consumed/:buildingId', async (req, res) => {
+    try {
+        const records = await controller.getFeedsConsumed(req.params.buildingId);
+        res.json(records);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
 router.get('/buildings/next-id', async (req, res) => {
     try {
         const nextId = await controller.getNextBuildingId();
@@ -109,10 +153,11 @@ router.get('/:reportId', async (req, res) => {
 
 router.post('/', async (req, res) => {
     try {
-        const report = await controller.saveReport(req.body);
+        const createdBy = req.user?.name || (req.user?.first_name && req.user?.last_name ? `${req.user.first_name} ${req.user.last_name}` : req.user?.first_name || 'admin');
+        const report = await controller.saveReport({ ...req.body, created_by: createdBy });
         res.status(201).json(report);
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        res.status(error.status || 500).json({ error: error.message });
     }
 });
 

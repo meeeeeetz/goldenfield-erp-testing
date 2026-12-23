@@ -337,7 +337,7 @@ class ThirteenthMonthPayController {
                 INSERT INTO batch_payroll (
                     batch_reference, date_start, date_end, pay_period_start, pay_period_end,
                     payroll_count, total_gross_pay, total_gross_deduction, total_net_pay, status
-                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'Pending')
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'Paid')
                 RETURNING *
             `;
             const batchValues = [
@@ -373,7 +373,7 @@ class ThirteenthMonthPayController {
                     payPeriodStart,
                     payPeriodEnd,
                     totalAmount.toFixed(2),
-                    'Pending',
+                    'Paid',
                     totalAmount.toFixed(2),
                     0
                 ]);
@@ -387,7 +387,7 @@ class ThirteenthMonthPayController {
 
             // Update 13th month pay records with the batch_payroll reference
             await client.query(
-                `UPDATE thirteenth_month_pay SET batch_id = $1 WHERE batch_id = $2`,
+                `UPDATE thirteenth_month_pay SET batch_id = $1, status = 'Paid' WHERE batch_id = $2`,
                 [batchReference, batchId]
             );
             

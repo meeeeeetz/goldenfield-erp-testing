@@ -45,6 +45,28 @@ class LayerBuildingsController {
         };
     }
 
+    async getReportByBuildingDate(buildingId, date) {
+        const query = `
+            SELECT id, building_id, date
+            FROM daily_layer_reports
+            WHERE building_id = $1 AND date = $2
+            LIMIT 1
+        `;
+        const result = await this.db.query(query, [buildingId, date]);
+        return result.rows[0] || null;
+    }
+
+    async getPreviousReport(buildingId, beforeDate) {
+        const query = `
+            SELECT * FROM daily_layer_reports
+            WHERE building_id = $1 AND date < $2
+            ORDER BY date DESC
+            LIMIT 1
+        `;
+        const result = await this.db.query(query, [buildingId, beforeDate]);
+        return result.rows[0] || null;
+    }
+
     async saveReport(reportData) {
         const { 
             building_id, date, mortalities, electricity_reading, water_reading,
@@ -54,6 +76,17 @@ class LayerBuildingsController {
         const client = await this.db.connect();
         try {
             await client.query('BEGIN');
+
+            const existing = await client.query(
+                'SELECT id FROM daily_layer_reports WHERE building_id = $1 AND date = $2 LIMIT 1',
+                [building_id, date]
+            );
+            if (existing.rowCount > 0) {
+                await client.query('ROLLBACK');
+                const error = new Error('A report for this building and date already exists');
+                error.status = 409;
+                throw error;
+            }
 
             const reportQuery = `
                 INSERT INTO daily_layer_reports 
@@ -125,6 +158,17 @@ class LayerBuildingsController {
         await this.db.query('ALTER TABLE layer_buildings ADD COLUMN IF NOT EXISTS total_population VARCHAR(50)');
         const query = "SELECT * FROM layer_buildings WHERE status = 'Active' ORDER BY building_name";
         const result = await this.db.query(query);
+        return result.rows;
+    }
+
+    async getFeedsConsumed(buildingId) {
+        const query = `
+            SELECT feuse_id, building_tracking_receipt, category, unit, quantity, feed_time, last_updated, status, created_by
+            FROM feed_inventory
+            WHERE source_type = 'consumption' AND building_tracking_receipt = $1
+            ORDER BY last_updated DESC, id DESC
+        `;
+        const result = await this.db.query(query, [`B-${buildingId}`]);
         return result.rows;
     }
 

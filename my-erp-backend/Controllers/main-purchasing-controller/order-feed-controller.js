@@ -1,6 +1,7 @@
 const pool = require('../../config/database');
 const FeedInventoryController = require('./feed-inventory-controller');
 const { deleteFile } = require('../../utils/supabaseStorage');
+const { getCreatedBy } = require('../../utils/userAudit');
 
 class OrderFeedController {
     constructor(dbConnection) {
@@ -55,8 +56,9 @@ class OrderFeedController {
         return result.rows[0];
     }
 
-    async addOrder(orderData) {
+    async addOrder(orderData, user) {
         const { order_id, date, due_date, supplier_id, sales_invoice, feed_type_id, quantity, unit, price, total_price, receipt_path, status, rebate_status } = orderData;
+        const createdBy = getCreatedBy(user);
         
         const client = await this.db.connect();
         try {
@@ -101,9 +103,9 @@ class OrderFeedController {
 
                     await client.query(
                         `INSERT INTO feed_inventory 
-                        (feed_use_id, source_type, building_tracking_receipt, category, unit, quantity, driver, feed_time, status, created_by) 
-                        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-                        [feedUseId, 'order', `OF-${order_id}`, category, 'Kilos', quantityInKilos, null, null, 'Pending', null]
+                        (feed_use_id, feuse_id, source_type, building_tracking_receipt, category, unit, quantity, driver, feed_time, status, created_by, created_at, updated_at) 
+                        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+                        [feedUseId, null, 'order', `OF-${order_id}`, category, 'Kilos', quantityInKilos, null, null, 'Pending', createdBy, new Date().toISOString(), new Date().toISOString()]
                     );
                 }
             }
@@ -276,8 +278,9 @@ class OrderFeedController {
         return result.rowCount;
     }
 
-    async bulkUploadOrders(rows) {
+    async bulkUploadOrders(rows, user) {
         const client = await this.db.connect();
+        const createdBy = getCreatedBy(user);
         try {
             await client.query('BEGIN');
 
@@ -377,9 +380,9 @@ class OrderFeedController {
 
                         await client.query(
                             `INSERT INTO feed_inventory 
-                            (feed_use_id, source_type, building_tracking_receipt, category, unit, quantity, driver, feed_time, status, created_by) 
-                            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-                            [feedUseId, 'order', `OF-${orderId}`, category, 'Kilos', quantityInKilos, null, null, 'Pending', null]
+                            (feed_use_id, feuse_id, source_type, building_tracking_receipt, category, unit, quantity, driver, feed_time, status, created_by, created_at, updated_at) 
+                            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+                            [feedUseId, null, 'order', `OF-${orderId}`, category, 'Kilos', quantityInKilos, null, null, 'Pending', createdBy, new Date().toISOString(), new Date().toISOString()]
                         );
                     }
                 }

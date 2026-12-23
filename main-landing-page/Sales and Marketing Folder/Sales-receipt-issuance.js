@@ -1531,6 +1531,10 @@ function initializeReceiptModal() {
             }
             alert('Receipt issued successfully: ' + si_number);
             resetReceiptModal();
+            if (saveBtn) {
+                saveBtn.disabled = false;
+                saveBtn.textContent = originalText;
+            }
             document.getElementById('receipt-modal').style.display = 'none';
             loadReceiptTransactions();
             loadCustomerReceivables();
