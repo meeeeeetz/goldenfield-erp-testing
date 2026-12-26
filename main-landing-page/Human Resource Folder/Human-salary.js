@@ -2027,7 +2027,7 @@ function initializeModule(contentArea) {
             const employeeId = document.getElementById('salary-emp-id')?.value.trim();
             const from = salaryDateFrom.value;
             const to = salaryDateTo.value;
-            if (!employeeId) return;
+            if (!employeeId || !from || !to) return;
 
             const fetchId = ++salaryTotalsFetchId;
 

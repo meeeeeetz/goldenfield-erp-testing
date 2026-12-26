@@ -111,23 +111,23 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                     <h2>Layer Buildings</h2>
                 </div>
                 <div class="action-buttons-row">
-                    <button id="open-building-modal" class="btn-icon-circle" style="background-color: #F7F18B; color: #1a1f2e;">
+                    <button id="open-building-modal" type="button" class="btn-icon-circle" style="background-color: #F7F18B; color: #1a1f2e;">
                         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                         <span class="btn-label">Report Daily Layer</span>
                     </button>
-                    <button id="print-monthly-report-btn" class="btn-icon-circle" style="background-color: #F7F18B; color: #1a1f2e;">
+                    <button id="print-monthly-report-btn" type="button" class="btn-icon-circle" style="background-color: #F7F18B; color: #1a1f2e;">
                         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                         <span class="btn-label">Print Monthly Layer Report</span>
                     </button>
-                    <button id="mass-vaccination-btn" class="btn-icon-circle" style="background-color: #F7F18B; color: #1a1f2e;">
+                    <button id="mass-vaccination-btn" type="button" class="btn-icon-circle" style="background-color: #F7F18B; color: #1a1f2e;">
                         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                         <span class="btn-label">Mass Vaccination</span>
                     </button>
-                    <button id="add-remove-building-btn" class="btn-icon-circle" style="background-color: #EAD355; color: #1a1f2e;">
+                    <button id="add-remove-building-btn" type="button" class="btn-icon-circle" style="background-color: #EAD355; color: #1a1f2e;">
                         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                         <span class="btn-label">Add/Remove Buidling</span>
                     </button>
-                    <button id="upload-bldg-report-admin-btn" class="btn-icon-circle" style="background-color: #D8A309; color: #fff;">
+                    <button id="upload-bldg-report-admin-btn" type="button" class="btn-icon-circle" style="background-color: #D8A309; color: #fff;">
                         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                         <span class="btn-label">Upload Bldg Report Admin</span>
                     </button>
@@ -663,11 +663,8 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                 </div>
         `;
 
-        document.getElementById('print-monthly-report-btn').onclick = () => {
-            switchTab('operations-layer-print-monthly');
-        };
         const addRemoveModal = document.getElementById('add-remove-building-modal');
-        const closeAddRemoveModal = () => addRemoveModal.classList.add('hidden');
+        const closeAddRemoveModal = () => setModalVisibility(addRemoveModal, false);
         const getNextBuildingId = async () => {
             try {
                 const res = await fetch('/api/layer-buildings-reports/buildings/next-id', { headers: getAuthHeaders() });
@@ -681,20 +678,34 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
             return 'BldgID-001';
         };
         const switchAddRemoveTab = (tab) => {
+            if (!addRemoveModal) return;
             addRemoveModal.querySelectorAll('.modal-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
-            document.getElementById('tab-add').classList.toggle('hidden', tab !== 'add');
-            document.getElementById('tab-remove').classList.toggle('hidden', tab !== 'remove');
+            const tabAdd = document.getElementById('tab-add');
+            const tabRemove = document.getElementById('tab-remove');
+            if (tabAdd) tabAdd.classList.toggle('hidden', tab !== 'add');
+            if (tabRemove) tabRemove.classList.toggle('hidden', tab !== 'remove');
         };
-        document.getElementById('add-remove-building-btn').onclick = async () => {
+        document.getElementById('add-remove-building-btn').onclick = async (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            openExclusiveModal('add-remove-building-modal');
             switchAddRemoveTab('add');
-            const nextId = await getNextBuildingId();
-            document.getElementById('new-building-id').value = nextId;
-            document.getElementById('new-building-name').value = '';
-            document.getElementById('new-building-status').value = 'Active';
-            addRemoveModal.classList.remove('hidden');
+            try {
+                const nextId = await getNextBuildingId();
+                const idEl = document.getElementById('new-building-id');
+                const nameEl = document.getElementById('new-building-name');
+                const statusEl = document.getElementById('new-building-status');
+                if (idEl) idEl.value = nextId;
+                if (nameEl) nameEl.value = '';
+                if (statusEl) statusEl.value = 'Active';
+            } catch (err) {
+                console.error('Add/remove building button error:', err);
+                alert('Error: ' + err.message);
+            }
         };
         document.getElementById('close-addremove-modal-btn').onclick = closeAddRemoveModal;
-        addRemoveModal.querySelectorAll('.modal-tab').forEach(tab => {
+        if (addRemoveModal) {
+            addRemoveModal.querySelectorAll('.modal-tab').forEach(tab => {
             tab.onclick = async () => {
                 await switchAddRemoveTab(tab.dataset.tab);
                 if (tab.dataset.tab === 'remove') {
@@ -717,6 +728,7 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                 }
             };
         });
+        }
         document.getElementById('save-new-building-btn').onclick = async () => {
             const buildingId = document.getElementById('new-building-id').value;
             const buildingName = document.getElementById('new-building-name').value.trim();
@@ -812,6 +824,59 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
             }
         };
         const layerModal = document.getElementById('building-modal');
+        const MODAL_IDS = [
+            'building-modal',
+            'add-remove-building-modal',
+            'upload-bldg-report-modal',
+            'mass-vaccination-modal',
+        ];
+
+        function setModalVisibility(modalOrId, isOpen) {
+            const modal = typeof modalOrId === 'string'
+                ? document.getElementById(modalOrId)
+                : modalOrId;
+            if (!modal) return;
+            modal.classList.toggle('hidden', !isOpen);
+            modal.hidden = !isOpen;
+            modal.setAttribute('aria-hidden', String(!isOpen));
+            if (isOpen) {
+                modal.style.setProperty('display', 'flex', 'important');
+                modal.style.setProperty('z-index', '9999');
+            } else {
+                modal.style.removeProperty('display');
+                modal.style.removeProperty('z-index');
+            }
+        }
+
+        function openExclusiveModal(targetId) {
+            MODAL_IDS.forEach((id) => {
+                const modal = document.getElementById(id);
+                if (modal && id === targetId && modal.parentElement !== document.body) {
+                    document.body.appendChild(modal);
+                }
+                setModalVisibility(id, id === targetId);
+            });
+        }
+
+        function bindModalButton(btnId, modalId, onBeforeOpen) {
+            const btn = document.getElementById(btnId);
+            if (!btn) {
+                console.warn('[LayerBuildings] Missing button:', btnId);
+                return;
+            }
+            btn.onclick = async (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                openExclusiveModal(modalId);
+                if (typeof onBeforeOpen === 'function') {
+                    await onBeforeOpen(e);
+                }
+            };
+        }
+
+        function closeAllModals() {
+            MODAL_IDS.forEach((id) => setModalVisibility(id, false));
+        };
         const reportBuildingSelect = document.getElementById('report-building-select');
         const reportDateInput = document.getElementById('report-date');
 
@@ -876,16 +941,19 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
             }
         };
 
-        const closeLayerModal = () => layerModal.classList.add('hidden');
+        const closeLayerModal = () => setModalVisibility(layerModal, false);
 
         document.getElementById('open-building-modal').onclick = async () => {
+            openExclusiveModal('building-modal');
             resetLayerModal();
             medCountSelect.value = '1';
-            layerModal.classList.remove('hidden');
             renderMedicationBlocks(1);
             await loadMedicationOptions();
             renderMedicationBlocks(1);
             await loadActiveBuildings();
+        };
+        document.getElementById('print-monthly-report-btn').onclick = () => {
+            switchTab('operations-layer-print-monthly');
         };
         document.getElementById('close-building-modal-btn').onclick = closeLayerModal;
         reportBuildingSelect.onchange = () => loadPreviousReadings(reportBuildingSelect.value, reportDateInput.value);
@@ -1230,7 +1298,6 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                 }, 0);
                 const totalElectric = latestUsage('electricity_reading');
                 const totalWater = latestUsage('water_reading');
-                console.log('card debug', { reports: (reports||[]).length, totalElectric, totalWater, buildings: (buildings||[]).length });
                 setCard('electric-value', totalElectric > 0 ? `${Math.round(totalElectric).toLocaleString('en-US')} KWH` : '-');
                 setCard('water-value', totalWater > 0 ? `${Math.round(totalWater).toLocaleString('en-US')} liter` : '-');
 
@@ -1327,19 +1394,26 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
             refreshLayerUI();
         };
         const uploadBldgModal = document.getElementById('upload-bldg-report-modal');
-        const closeUploadBldgModal = () => uploadBldgModal.classList.add('hidden');
-        document.getElementById('upload-bldg-report-admin-btn').onclick = () => {
-            uploadBldgModal.classList.remove('hidden');
+        const closeUploadBldgModal = () => setModalVisibility(uploadBldgModal, false);
+        document.getElementById('upload-bldg-report-admin-btn').onclick = async (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            openExclusiveModal('upload-bldg-report-modal');
         };
         document.getElementById('close-upload-bldg-modal-btn').onclick = closeUploadBldgModal;
 
         const massVaccModal = document.getElementById('mass-vaccination-modal');
-        const closeMassVaccModal = () => massVaccModal.classList.add('hidden');
-        document.getElementById('mass-vaccination-btn').onclick = async () => {
-            document.getElementById('mass-vacc-search').value = '';
-            document.getElementById('mass-vacc-search-results').style.display = 'none';
-            document.getElementById('mass-vacc-table-body').innerHTML = '';
-            massVaccModal.classList.remove('hidden');
+        const closeMassVaccModal = () => setModalVisibility(massVaccModal, false);
+        document.getElementById('mass-vaccination-btn').onclick = async (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            openExclusiveModal('mass-vaccination-modal');
+            const searchEl = document.getElementById('mass-vacc-search');
+            const resultsEl = document.getElementById('mass-vacc-search-results');
+            const tableBodyEl = document.getElementById('mass-vacc-table-body');
+            if (searchEl) searchEl.value = '';
+            if (resultsEl) resultsEl.style.display = 'none';
+            if (tableBodyEl) tableBodyEl.innerHTML = '';
 
             lastVaccCache = {};
             allActiveBuildings = [];
@@ -1664,6 +1738,82 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
             } catch (err) {
                 console.error('Failed to download template:', err);
                 alert('Failed to download template');
+            }
+        };
+
+        document.getElementById('choose-file-btn').onclick = () => {
+            const fileInput = document.getElementById('upload-file-input');
+            if (fileInput) fileInput.click();
+        };
+
+        document.getElementById('save-bldg-report-btn').onclick = async () => {
+            try {
+                const fileInput = document.getElementById('upload-file-input');
+                if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
+                    alert('Please choose a file first.');
+                    return;
+                }
+                const file = fileInput.files[0];
+                const reader = new FileReader();
+                reader.onload = async (e) => {
+                    try {
+                        const data = new Uint8Array(e.target.result);
+                        const workbook = XLSX.read(data, { type: 'array' });
+                        const sheetName = workbook.SheetNames[0];
+                        const worksheet = workbook.Sheets[sheetName];
+                        const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+                        if (rows.length < 2) {
+                            alert('No data rows found in file.');
+                            return;
+                        }
+                        let saved = 0;
+                        let errors = 0;
+                        for (let i = 1; i < rows.length; i++) {
+                            const row = rows[i];
+                            if (!row || row.every(cell => cell == null || String(cell).trim() === '')) continue;
+                            try {
+                                const mortalities =
+                                    (Number(row[8] || 0) || 0) +
+                                    (Number(row[9] || 0) || 0) +
+                                    (Number(row[10] || 0) || 0) +
+                                    (Number(row[11] || 0) || 0) +
+                                    (Number(row[12] || 0) || 0);
+                                const res = await fetch('/api/layer-buildings-reports', {
+                                    method: 'POST',
+                                    headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                        building_id: String(row[0] || ''),
+                                        date: String(row[1] || ''),
+                                        mortalities: mortalities,
+                                        electricity_reading: row[3] != null ? Number(row[3]) : null,
+                                        water_reading: row[5] != null ? Number(row[5]) : null,
+                                        production_reading: row[7] != null ? Number(row[7]) : null,
+                                        created_by: 'admin',
+                                        medications: []
+                                    })
+                                });
+                                if (res.ok) saved++;
+                                else errors++;
+                            } catch (err) {
+                                errors++;
+                            }
+                        }
+                        alert(`Upload complete. Saved: ${saved}, Errors: ${errors}`);
+                        if (uploadBldgModal) {
+                            uploadBldgModal.classList.add('hidden');
+                            uploadBldgModal.style.removeProperty('display');
+                        }
+                        fileInput.value = '';
+                        loadBuildingsTable();
+                    } catch (err) {
+                        console.error('Failed to parse file:', err);
+                        alert('Failed to parse file: ' + err.message);
+                    }
+                };
+                reader.readAsArrayBuffer(file);
+            } catch (e) {
+                console.error('Save building report error:', e);
+                alert('Error: ' + e.message);
             }
         };
 
