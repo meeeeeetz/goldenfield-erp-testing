@@ -31,6 +31,7 @@ async function createFeedInventoryTable() {
                     category VARCHAR(50) NOT NULL CHECK (category IN ('Pre-Lay', 'Layer 1', 'Layer 2')),
                     unit VARCHAR(20) DEFAULT 'Kilos',
                     quantity DECIMAL(10,2) NOT NULL,
+                    date DATE,
                     driver VARCHAR(100),
                     feed_time TIME,
                     status VARCHAR(20) DEFAULT 'Pending' CHECK (status IN ('Pending', 'Delivered', 'Cancelled')),
@@ -43,6 +44,9 @@ async function createFeedInventoryTable() {
         } else {
             console.log('feed_inventory table already exists');
         }
+
+        await client.query(`ALTER TABLE feed_inventory ADD COLUMN IF NOT EXISTS date DATE`);
+        console.log('Ensured feed_inventory date column exists');
 
         await client.query(`
             CREATE OR REPLACE VIEW feed_inventory_summary AS

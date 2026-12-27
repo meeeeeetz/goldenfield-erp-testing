@@ -103,9 +103,9 @@ class OrderFeedController {
 
                     await client.query(
                         `INSERT INTO feed_inventory 
-                        (feed_use_id, feuse_id, source_type, building_tracking_receipt, category, unit, quantity, driver, feed_time, status, created_by, created_at, updated_at) 
-                        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-                        [feedUseId, null, 'order', `OF-${order_id}`, category, 'Kilos', quantityInKilos, null, null, 'Pending', createdBy, new Date().toISOString(), new Date().toISOString()]
+                        (feed_use_id, feuse_id, source_type, building_tracking_receipt, category, unit, quantity, date, driver, feed_time, status, created_by, created_at, updated_at) 
+                        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+                        [feedUseId, null, 'order', `OF-${order_id}`, category, 'Kilos', quantityInKilos, date, null, null, 'Pending', createdBy, new Date().toISOString(), new Date().toISOString()]
                     );
                 }
             }
@@ -380,9 +380,9 @@ class OrderFeedController {
 
                         await client.query(
                             `INSERT INTO feed_inventory 
-                            (feed_use_id, feuse_id, source_type, building_tracking_receipt, category, unit, quantity, driver, feed_time, status, created_by, created_at, updated_at) 
-                            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-                            [feedUseId, null, 'order', `OF-${orderId}`, category, 'Kilos', quantityInKilos, null, null, 'Pending', createdBy, new Date().toISOString(), new Date().toISOString()]
+                            (feed_use_id, feuse_id, source_type, building_tracking_receipt, category, unit, quantity, date, driver, feed_time, status, created_by, created_at, updated_at) 
+                            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+                            [feedUseId, null, 'order', `OF-${orderId}`, category, 'Kilos', quantityInKilos, date, null, null, 'Pending', createdBy, new Date().toISOString(), new Date().toISOString()]
                         );
                     }
                 }

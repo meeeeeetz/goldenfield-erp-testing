@@ -445,6 +445,66 @@ body {
 
 .tracking-card {
     min-height: 9rem;
+    position: relative;
+}
+
+.tracking-card .card-info-wrap {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 10;
+    padding: 4px;
+}
+
+.tracking-card .card-info-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: 1.5px solid #666;
+    border-radius: 50%;
+    font-size: 14px;
+    font-weight: 700;
+    color: #666;
+    line-height: 1;
+    cursor: pointer;
+    pointer-events: auto;
+    background: #fff;
+}
+
+.mortality-info-modal-content .data-table td:first-child,
+.mortality-info-modal-content .data-table th:first-child {
+    text-align: left;
+    font-weight: 600;
+    min-width: 170px;
+}
+
+.mortality-info-modal-content .data-table td:not(:first-child) {
+    text-align: center;
+    min-width: 70px;
+}
+
+.mortality-info-modal-content .data-table th:not(:first-child) {
+    text-align: center;
+    min-width: 70px;
+}
+
+.electric-info-modal-content .data-table td:first-child,
+.electric-info-modal-content .data-table th:first-child {
+    text-align: left;
+    font-weight: 600;
+    min-width: 170px;
+}
+
+.electric-info-modal-content .data-table td:not(:first-child) {
+    text-align: center;
+    min-width: 70px;
+}
+
+.electric-info-modal-content .data-table th:not(:first-child) {
+    text-align: center;
+    min-width: 70px;
 }
 
 .tracking-card p {

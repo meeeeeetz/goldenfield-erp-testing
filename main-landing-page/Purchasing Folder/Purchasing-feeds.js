@@ -307,30 +307,33 @@ ModuleComponents['purchasing-feeds'] = (container) => {
                     </div>
                 </div>
                 <div class="card graph-placeholder feeds-usage-card">
-                    <h3>Feeds Usage</h3>
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%;">
+                        <h3 style="margin: 0;">Feeds Usage</h3>
+                        <input type="text" id="feeds-usage-search" placeholder="Search Feeds Use ID, Date, Building, Category, Driver..." style="margin-left: auto; padding: 8px 12px; border: 1px solid #D6D6D6; border-radius: 6px; font-size: 14px; width: 260px; box-sizing: border-box;">
+                    </div>
                     <div class="table-wrap">
                         <table class="data-table product-table">
                             <thead>
                                 <tr>
-                                    <th>Feeds Use ID</th>
-                                    <th>Source (Consumption)</th>
-                                    <th>Building Tracker</th>
-                                    <th>Category</th>
+                                    <th class="sortable" data-sort="feuse_id">Feeds Use ID <span class="sort-arrow">&#8645;</span></th>
+                                    <th class="sortable" data-sort="date">Date <span class="sort-arrow">&#8645;</span></th>
+                                    <th class="sortable" data-sort="source">Source (Consumption) <span class="sort-arrow">&#8645;</span></th>
+                                    <th class="sortable" data-sort="building_name">Building Name <span class="sort-arrow">&#8645;</span></th>
+                                    <th class="sortable" data-sort="category">Category <span class="sort-arrow">&#8645;</span></th>
                                     <th>Driver</th>
                                     <th>Feed Time</th>
                                 </tr>
                             </thead>
                             <tbody id="feeds-usage-table-body">
-                                <tr class="empty-row"><td colspan="6" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
-                                <tr class="empty-row"><td colspan="6" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
-                                <tr class="empty-row"><td colspan="6" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
-                                <tr class="empty-row"><td colspan="6" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
-                                <tr class="empty-row"><td colspan="6" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
-                                <tr class="empty-row"><td colspan="6" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
-                                <tr class="empty-row"><td colspan="6" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
-                                <tr class="empty-row"><td colspan="6" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
-                                <tr class="empty-row"><td colspan="6" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
-                                <tr class="empty-row"><td colspan="6" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                                <tr class="empty-row"><td colspan="7" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                                <tr class="empty-row"><td colspan="7" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                                <tr class="empty-row"><td colspan="7" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                                <tr class="empty-row"><td colspan="7" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                                <tr class="empty-row"><td colspan="7" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                                <tr class="empty-row"><td colspan="7" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                                <tr class="empty-row"><td colspan="7" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                                <tr class="empty-row"><td colspan="7" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
+                                <tr class="empty-row"><td colspan="7" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -3118,6 +3121,7 @@ ModuleComponents['purchasing-feeds'] = (container) => {
 
         var feedsUsageData = [];
         var feedsUsageCurrentPage = 1;
+        var feedsUsageSortState = { col: null, dir: 1 };
         var FEEDS_USAGE_PER_PAGE = 10;
 
         async function loadFeedsUsage() {
@@ -3147,20 +3151,65 @@ tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: #e74c3c;
             return simpleMatch ? simpleMatch[1] : value;
         }
 
+        function formatDateOnly(dateValue) {
+            if (!dateValue) return '-';
+            const d = new Date(dateValue);
+            if (isNaN(d.getTime())) return '-';
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
         function renderFeedsUsagePage() {
             const tbody = document.getElementById('feeds-usage-table-body');
             if (!tbody) return;
 
-            const totalPages = Math.max(1, Math.ceil(feedsUsageData.length / FEEDS_USAGE_PER_PAGE));
+            let filteredData = [...feedsUsageData];
+            const searchInput = document.getElementById('feeds-usage-search');
+            const searchTerm = searchInput ? searchInput.value.trim().toLowerCase() : '';
+            if (searchTerm) {
+                filteredData = filteredData.filter(r => {
+                    return (
+                        (r.feuse_id || '').toLowerCase().includes(searchTerm) ||
+                        (r.date || '').toLowerCase().includes(searchTerm) ||
+                        (r.source_type || '').toLowerCase().includes(searchTerm) ||
+                        (r.building_name || '').toLowerCase().includes(searchTerm) ||
+                        (r.category || '').toLowerCase().includes(searchTerm) ||
+                        (r.driver || '').toLowerCase().includes(searchTerm) ||
+                        (r.feed_time || '').toLowerCase().includes(searchTerm)
+                    );
+                });
+            }
+
+            const totalPages = Math.max(1, Math.ceil(filteredData.length / FEEDS_USAGE_PER_PAGE));
             if (feedsUsageCurrentPage > totalPages) feedsUsageCurrentPage = totalPages;
             if (feedsUsageCurrentPage < 1) feedsUsageCurrentPage = 1;
 
+            let sortedData = [...filteredData];
+            if (feedsUsageSortState.col) {
+                sortedData.sort((a, b) => {
+                    let va = a[feedsUsageSortState.col];
+                    let vb = b[feedsUsageSortState.col];
+                    if (feedsUsageSortState.col === 'date') {
+                        va = new Date(va || 0).getTime();
+                        vb = new Date(vb || 0).getTime();
+                    } else {
+                        va = (va || '').toString().toLowerCase();
+                        vb = (vb || '').toString().toLowerCase();
+                    }
+                    if (va < vb) return -1 * feedsUsageSortState.dir;
+                    if (va > vb) return 1 * feedsUsageSortState.dir;
+                    return 0;
+                });
+            }
+
             const start = (feedsUsageCurrentPage - 1) * FEEDS_USAGE_PER_PAGE;
             const end = start + FEEDS_USAGE_PER_PAGE;
-            const pageData = feedsUsageData.slice(start, end);
+            const pageData = sortedData.slice(start, end);
 
             if (pageData.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">No feeds usage found</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;">No feeds usage found</td></tr>';
                 renderFeedsUsagePagination(totalPages);
                 return;
             }
@@ -3168,8 +3217,9 @@ tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: #e74c3c;
             tbody.innerHTML = pageData.map(r => `
                 <tr>
                     <td>${r.feuse_id || r.feed_use_id || '-'}</td>
+                    <td>${formatDateOnly(r.date)}</td>
                     <td>${r.source_type === 'consumption' ? 'Consumption' : (r.source_type || '-')}</td>
-                    <td>${r.building_tracking_receipt || '-'}</td>
+                    <td>${r.building_name || '-'}</td>
                     <td>${r.category || '-'}</td>
                     <td>${r.driver || '-'}</td>
                     <td>${formatFeedTime(r.feed_time)}</td>
@@ -3178,10 +3228,25 @@ tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: #e74c3c;
 
             const emptyRows = FEEDS_USAGE_PER_PAGE - pageData.length;
             for (let i = 0; i < emptyRows; i++) {
-                tbody.innerHTML += `<tr><td colspan="6" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>`;
+                tbody.innerHTML += `<tr><td colspan="7" style="height: 48px; background: rgba(0,0,0,0.03);">&nbsp;</td></tr>`;
             }
 
             renderFeedsUsagePagination(totalPages);
+
+            const usageTable = document.querySelector('.feeds-usage-card table.data-table');
+            if (usageTable) {
+                usageTable.querySelectorAll('th.sortable').forEach(th => {
+                    const arrow = th.querySelector('.sort-arrow');
+                    if (arrow) arrow.textContent = '⇅';
+                });
+                if (feedsUsageSortState.col) {
+                    const activeHeader = usageTable.querySelector(`th.sortable[data-sort="${feedsUsageSortState.col}"]`);
+                    if (activeHeader) {
+                        const arrow = activeHeader.querySelector('.sort-arrow');
+                        if (arrow) arrow.textContent = feedsUsageSortState.dir === 1 ? '▲' : '▼';
+                    }
+                }
+            }
         }
 
         function renderFeedsUsagePagination(totalPages) {
@@ -3254,6 +3319,25 @@ tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: #e74c3c;
                 }
             }
         }
+
+        document.querySelectorAll('.feeds-usage-card th.sortable').forEach(th => {
+            th.addEventListener('click', () => {
+                const col = th.dataset.sort;
+                if (!col) return;
+                if (feedsUsageSortState.col === col) {
+                    feedsUsageSortState.dir *= -1;
+                } else {
+                    feedsUsageSortState.col = col;
+                    feedsUsageSortState.dir = 1;
+                }
+                renderFeedsUsagePage();
+            });
+        });
+
+        document.getElementById('feeds-usage-search')?.addEventListener('input', () => {
+            feedsUsageCurrentPage = 1;
+            renderFeedsUsagePage();
+        });
 
         async function loadOutstandingBalance() {
             const el = document.getElementById('outstanding-balance-value');
@@ -4170,6 +4254,8 @@ tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: #e74c3c;
             }
 
             try {
+                const feedDate = document.getElementById('feeds-use-date')?.value || null;
+
                 const feedInventoryRows = validRows.map((row, index) => {
                     const category = row.querySelector('.feeds-type-select').value;
                     const quantity = parseFloat(row.querySelector('input[placeholder="Qty"]').value) || 0;
@@ -4185,6 +4271,7 @@ tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: #e74c3c;
                         category: category,
                         unit: 'Kilos',
                         quantity: quantity,
+                        date: feedDate,
                         driver: driver,
                         feed_time: feedTime,
                         status: 'Pending',

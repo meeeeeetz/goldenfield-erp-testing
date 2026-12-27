@@ -10,6 +10,8 @@ CREATE TABLE IF NOT EXISTS daily_layer_reports (
     electricity_reading VARCHAR(50),
     water_reading VARCHAR(50),
     production_reading VARCHAR(50),
+    actual_electric_consumption VARCHAR(50),
+    actual_water_consumption VARCHAR(50),
     created_by VARCHAR(100),
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

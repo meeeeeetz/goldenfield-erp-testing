@@ -161,6 +161,8 @@ function injectPrintStyles() {
                 padding: 0 !important;
                 overflow: visible !important;
                 position: static !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
             }
 
             /* Make ONLY the print container and its children visible */
@@ -185,6 +187,8 @@ function injectPrintStyles() {
                 box-shadow: none !important;
                 border: none !important;
                 page-break-inside: avoid !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
             }
 
             #luckysheet-print-container {
@@ -204,25 +208,26 @@ function injectPrintStyles() {
 
             #print-sheet-content table[data-type="luckysheet_copy_action_table"] td {
                 border: 1px solid #000 !important;
-                background: #fff !important;
-                white-space: normal !important;
+                background-color: #fff;
+                white-space: nowrap !important;
                 word-break: keep-all !important;
                 overflow-wrap: normal !important;
                 vertical-align: middle !important;
                 page-break-inside: avoid !important;
                 padding: 1px 3px !important;
                 box-sizing: border-box !important;
-                min-height: 0 !important;
-                height: auto !important;
-                line-height: 1.1 !important;
+                line-height: 1.0 !important;
                 font-size: 10px !important;
                 overflow: hidden !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
             }
 
             #print-sheet-content table[data-type="luckysheet_copy_action_table"] tr {
-                min-height: 0 !important;
                 page-break-inside: avoid !important;
                 overflow: hidden !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
             }
 
             .print-only { display: block !important; }
@@ -481,9 +486,64 @@ function initializeModule(contentArea) {
                 editable: true,
                 showToolbar: true,
                 showFormulaBar: true,
-                language: 'en'
+                autoCalc: true,
+                language: 'en',
+                change: function(cellValue, cellObj) {
+                    try {
+                        if (typeof window.luckysheet.recalculation === 'function') {
+                            window.luckysheet.recalculation();
+                        }
+                        if (typeof window.luckysheet.refreshGrid === 'function') {
+                            window.luckysheet.refreshGrid();
+                        }
+                    } catch (e) { console.error('change recalc error:', e); }
+                }
             });
-            console.log('INIT luckysheetSheetId returned:', luckysheetSheetId);
+            // luckysheet.create() may return undefined in some versions; fall back to internal sheet registry
+            if (!luckysheetSheetId && window.luckysheet && window.luckysheet.sheet && Array.isArray(window.luckysheet.sheet) && window.luckysheet.sheet.length > 0) {
+                luckysheetSheetId = window.luckysheet.sheet[0].id || window.luckysheet.sheet[0].name;
+            }
+            console.log('INIT luckysheetSheetId resolved to:', luckysheetSheetId);
+
+            // Recalculate formulas after loading data (Luckysheet may not auto-calculate on create)
+            try {
+                let hasFormula = false;
+                for (let r = 0; r < grid.length; r++) {
+                    for (let c = 0; c < grid[r].length; c++) {
+                        const cell = grid[r][c];
+                        if (cell && cell.f != null) {
+                            hasFormula = true;
+                            break;
+                        }
+                    }
+                    if (hasFormula) break;
+                }
+                if (hasFormula) {
+                    // Enable auto-calculation so editing a cell updates formula cells live
+                    try {
+                        if (typeof window.luckysheet.autoCalc === 'function') {
+                            window.luckysheet.autoCalc(true);
+                        } else if (window.luckysheet.autoCalc !== undefined) {
+                            window.luckysheet.autoCalc = true;
+                        }
+                    } catch (e) { console.error('autoCalc enable error:', e); }
+                    // Recalculate all formulas (sheet ID may be undefined in this version)
+                    try {
+                        if (typeof window.luckysheet.recalculation === 'function') {
+                            window.luckysheet.recalculation();
+                        } else if (typeof window.luckysheet.recalculationBySheet === 'function') {
+                            window.luckysheet.recalculationBySheet(luckysheetSheetId || '0');
+                        }
+                    } catch (e) { console.error('recalculation error:', e); }
+                    try {
+                        if (typeof window.luckysheet.refreshGrid === 'function') {
+                            window.luckysheet.refreshGrid();
+                        }
+                    } catch (e) { console.error('refreshGrid error:', e); }
+                }
+            } catch (e) {
+                console.error('formula recalculation error:', e);
+            }
 
             // Apply column widths / row heights via config + refresh
             if (sheetColumnlen || sheetRowlen) {
@@ -545,10 +605,10 @@ function initializeModule(contentArea) {
                                          Object.keys(cell).forEach(key => {
                                              cellObj[key] = cell[key];
                                          });
-                                     } else if (typeof cell === 'string' || typeof cell === 'number') {
-                                         cellObj.v = cell;
-                                     }
-                                    sheetData.push(cellObj);
+                                      } else if (typeof cell === 'string' || typeof cell === 'number') {
+                                          cellObj.v = cell;
+                                      }
+                                     sheetData.push(cellObj);
                                 });
                             });
                         } else if (firstSheet && Array.isArray(firstSheet.celldata)) {
@@ -652,6 +712,7 @@ function initializeModule(contentArea) {
         }) : [];
         console.log('SET normalizedCelldata:', JSON.stringify(normalizedCelldata));
         console.log('SET sheetConfig from payload:', JSON.stringify(rawSheetConfig));
+
         // Restore full sheet config with celldata merged in
         const restoredSheet = {
             name: 'Sheet1',
@@ -1246,29 +1307,17 @@ function initializeModule(contentArea) {
 
         // Even empty cells can have borders from sheet-level borderInfo
         const cellKey = (cell && cell.r != null && cell.c != null) ? (cell.r + '_' + cell.c) : null;
-        const debugCol = cell && cell.c != null ? parseInt(cell.c, 10) : -1;
-
-        // DEBUG: log columns AI(34) and AJ(35)
-        if (debugCol === 34 || debugCol === 35) {
-            console.log('PRINT DEBUG buildTdStyle r=' + (cell ? cell.r : 'null') + ' c=' + debugCol + ' cellKey=' + cellKey + ' cellExists=' + !!cell + ' borderMapHasKey=' + (borderMap && borderMap[cellKey] ? 'YES' : 'no'));
-        }
 
         if (!cell || typeof cell !== 'object') {
             // Empty cell: only apply borders from borderMap if available
             if (cellKey && borderMap && typeof borderMap === 'object') {
                 const bm = borderMap[cellKey];
-                if (debugCol === 34 || debugCol === 35) {
-                    console.log('PRINT DEBUG empty cell r=' + (cellKey ? cellKey.split('_')[0] : '?') + ' c=' + debugCol + ' bm=', JSON.stringify(bm));
-                }
                 if (bm && typeof bm === 'object') {
                     if (bm.l) parts.push('border-left: ' + (bm.l.w || 0.5) + 'pt solid ' + (bm.l.c || '#000'));
                     if (bm.r) parts.push('border-right: ' + (bm.r.w || 0.5) + 'pt solid ' + (bm.r.c || '#000'));
                     if (bm.t) parts.push('border-top: ' + (bm.t.w || 0.5) + 'pt solid ' + (bm.t.c || '#000'));
                     if (bm.b) parts.push('border-bottom: ' + (bm.b.w || 0.5) + 'pt solid ' + (bm.b.c || '#000'));
                 }
-            }
-            if (debugCol === 34 || debugCol === 35) {
-                console.log('PRINT DEBUG empty cell r=' + (cellKey ? cellKey.split('_')[0] : '?') + ' c=' + debugCol + ' final parts:', JSON.stringify(parts));
             }
             return parts.join('; ');
         }
@@ -1279,14 +1328,28 @@ function initializeModule(contentArea) {
         // Italic
         if (cell.it === 1 || cell.it === true) parts.push('font-style: italic');
 
-        // Text color / background from ct
+        // Text color from ct
         if (cell.ct) {
             const color = extractColor(cell.ct);
             if (color) parts.push('color: ' + color);
         }
 
-        // Cell background
-        if (cell.bg) parts.push('background-color: ' + escapeHtml(String(cell.bg)));
+        // Cell background — check multiple possible sources (cell.bg, cell.ct.bg, cell.st.bg)
+        let bgColor = null;
+        if (cell.bg != null) {
+            bgColor = cell.bg;
+        } else if (cell.ct && cell.ct.bg != null) {
+            bgColor = cell.ct.bg;
+        } else if (cell.st && cell.st.bg != null) {
+            bgColor = cell.st.bg;
+        }
+
+        if (bgColor != null) {
+            if (typeof bgColor === 'object') {
+                bgColor = extractColor(bgColor);
+            }
+            if (bgColor) parts.push('background-color: ' + bgColor);
+        }
 
         // Font size — scale with rowScale so text shrinks proportionally when rows are compressed
         if (cell.fs != null) {
@@ -1315,9 +1378,6 @@ function initializeModule(contentArea) {
         // Borders from sheet-level borderInfo (range borders applied via borderMap)
         if (cellKey && borderMap && typeof borderMap === 'object') {
             const bm = borderMap[cellKey];
-            if (debugCol === 34 || debugCol === 35) {
-                console.log('PRINT DEBUG non-empty cell r=' + cell.r + ' c=' + debugCol + ' bm=', JSON.stringify(bm) + ' partsSoFar=', JSON.stringify(parts));
-            }
             if (bm && typeof bm === 'object') {
                 if (bm.l && !parts.some(p => p.startsWith('border-left'))) parts.push('border-left: ' + (bm.l.w || 0.5) + 'pt solid ' + (bm.l.c || '#000'));
                 if (bm.r && !parts.some(p => p.startsWith('border-right'))) parts.push('border-right: ' + (bm.r.w || 0.5) + 'pt solid ' + (bm.r.c || '#000'));
@@ -1332,10 +1392,6 @@ function initializeModule(contentArea) {
             parts.push('border-right: 0.5pt solid #000');
             parts.push('border-top: 0.5pt solid #000');
             parts.push('border-bottom: 0.5pt solid #000');
-        }
-
-        if (debugCol === 34 || debugCol === 35) {
-            console.log('PRINT DEBUG cell r=' + cell.r + ' c=' + debugCol + ' final parts:', JSON.stringify(parts));
         }
 
         return parts.join('; ');

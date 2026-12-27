@@ -19,7 +19,7 @@ class FeedInventoryController {
     }
 
     async addFeedInventoryItem(itemData, user) {
-        const { feed_use_id, feuse_id, source_type, building_tracking_receipt, category, unit, quantity, driver, feed_time, status } = itemData;
+        const { feed_use_id, feuse_id, source_type, building_tracking_receipt, category, unit, quantity, date, driver, feed_time, status } = itemData;
         const createdBy = getCreatedBy(user);
 
         const numericQuantity = parseFloat(quantity);
@@ -35,8 +35,8 @@ class FeedInventoryController {
 
         const query = `
             INSERT INTO feed_inventory 
-            (feed_use_id, feuse_id, source_type, building_tracking_receipt, category, unit, quantity, driver, feed_time, status, created_by, created_at, updated_at) 
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+            (feed_use_id, feuse_id, source_type, building_tracking_receipt, category, unit, quantity, date, driver, feed_time, status, created_by, created_at, updated_at) 
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
             RETURNING *
         `;
         const result = await this.db.query(query, [
@@ -47,6 +47,7 @@ class FeedInventoryController {
             category,
             unit || 'Kilos',
             signedQuantity,
+            date || null,
             driver || null,
             feed_time || null,
             status || 'Pending',
@@ -99,8 +100,8 @@ class FeedInventoryController {
 
                 const result = await client.query(
                     `INSERT INTO feed_inventory 
-                     (feed_use_id, feuse_id, source_type, building_tracking_receipt, category, unit, quantity, driver, feed_time, status, created_by, created_at, updated_at) 
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+                     (feed_use_id, feuse_id, source_type, building_tracking_receipt, category, unit, quantity, date, driver, feed_time, status, created_by, created_at, updated_at) 
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
                      RETURNING *`,
                     [
                         feedUseId,
@@ -110,6 +111,7 @@ class FeedInventoryController {
                         row.category,
                         row.unit || 'Kilos',
                         signedQuantity,
+                        row.date || null,
                         row.driver || null,
                         row.feed_time || null,
                         row.status || 'Pending',
@@ -144,10 +146,19 @@ class FeedInventoryController {
 
     async getFeedUsage() {
         const query = `
-            SELECT feuse_id, feed_use_id, source_type, building_tracking_receipt, category, driver, feed_time
-            FROM feed_inventory
-            WHERE source_type = 'consumption'
-            ORDER BY id DESC
+            SELECT 
+                fi.feuse_id, 
+                fi.feed_use_id, 
+                fi.source_type, 
+                fi.date,
+                COALESCE(lb.building_name, fi.building_tracking_receipt) as building_name,
+                fi.category, 
+                fi.driver, 
+                fi.feed_time
+            FROM feed_inventory fi
+            LEFT JOIN layer_buildings lb ON lb.building_id = SUBSTRING(fi.building_tracking_receipt FROM 3)
+            WHERE fi.source_type = 'consumption'
+            ORDER BY fi.id DESC
         `;
         const result = await this.db.query(query);
         return result.rows;

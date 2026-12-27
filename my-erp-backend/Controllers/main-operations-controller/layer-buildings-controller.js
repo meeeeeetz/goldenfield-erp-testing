@@ -1,5 +1,11 @@
 const pool = require('../../config/database');
 
+function parseNumeric(val) {
+  if (val == null || val === '') return null;
+  const n = parseFloat(String(val).replace(/,/g, ''));
+  return Number.isNaN(n) ? null : n;
+}
+
 class LayerBuildingsController {
     constructor(dbConnection) {
         this.db = dbConnection;
@@ -88,11 +94,37 @@ class LayerBuildingsController {
                 throw error;
             }
 
+            const previous = await client.query(
+                `SELECT electricity_reading, water_reading FROM daily_layer_reports
+                 WHERE building_id = $1 AND date < $2
+                 ORDER BY date DESC LIMIT 1`,
+                [building_id, date]
+            );
+
+            let actual_electric_consumption = null;
+            let actual_water_consumption = null;
+
+            if (previous.rows.length > 0) {
+                const prev = previous.rows[0];
+                const todayElec = parseNumeric(electricity_reading);
+                const yesterdayElec = parseNumeric(prev.electricity_reading);
+                const todayWater = parseNumeric(water_reading);
+                const yesterdayWater = parseNumeric(prev.water_reading);
+
+                if (todayElec !== null && yesterdayElec !== null) {
+                    actual_electric_consumption = todayElec - yesterdayElec;
+                }
+                if (todayWater !== null && yesterdayWater !== null) {
+                    actual_water_consumption = todayWater - yesterdayWater;
+                }
+            }
+
             const reportQuery = `
                 INSERT INTO daily_layer_reports 
                 (building_id, date, morta_normal, morta_sipon, morta_prolapse, morta_others, morta_culled,
-                 electricity_reading, water_reading, production_reading, created_by)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                 electricity_reading, water_reading, production_reading, created_by,
+                 actual_electric_consumption, actual_water_consumption)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
                 RETURNING *
             `;
             const reportResult = await client.query(reportQuery, [
@@ -106,7 +138,9 @@ class LayerBuildingsController {
                 electricity_reading || null,
                 water_reading || null,
                 production_reading || null,
-                created_by || null
+                created_by || null,
+                actual_electric_consumption || null,
+                actual_water_consumption || null
             ]);
 
             const reportId = reportResult.rows[0].id;
@@ -163,10 +197,10 @@ class LayerBuildingsController {
 
     async getFeedsConsumed(buildingId) {
         const query = `
-            SELECT feuse_id, building_tracking_receipt, category, unit, quantity, feed_time, last_updated, status, created_by
+            SELECT feuse_id, building_tracking_receipt, category, unit, quantity, feed_time, date, last_updated, status, created_by
             FROM feed_inventory
             WHERE source_type = 'consumption' AND building_tracking_receipt = $1
-            ORDER BY last_updated DESC, id DESC
+            ORDER BY date DESC, id DESC
         `;
         const result = await this.db.query(query, [`B-${buildingId}`]);
         return result.rows;

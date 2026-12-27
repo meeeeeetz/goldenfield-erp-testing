@@ -141,6 +141,9 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                         </div>
                     </div>
                     <div class="card tracking-card">
+                        <div class="card-info-wrap">
+                            <span class="card-info-icon" id="mortality-info-icon" title="More info about Mortality Rate">i</span>
+                        </div>
                         <h3>Mortality Rate</h3>
                         <p class="card-sub-label">Daily Number of Mortality</p>
                         <div class="card-value-row">
@@ -158,6 +161,9 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                         </div>
                     </div>
                     <div class="card tracking-card">
+                        <div class="card-info-wrap">
+                            <span class="card-info-icon" id="electric-info-icon" title="More info about Electric Consumption">i</span>
+                        </div>
                         <h3>Electric Consumption</h3>
                         <p class="card-sub-label">Daily Electric usage for layer Buidlings</p>
                         <div class="card-value-row">
@@ -432,6 +438,38 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                         </div>
                         <div class="modal-tab-actions">
                             <button id="save-building-btn" class="btn-primary">Save</button>
+                        </div>
+                    </div>
+                </div>
+                <div id="mortality-info-modal" class="modal hidden">
+                    <div class="modal-content mortality-info-modal-content" style="max-width: 96vw; width: 96vw; max-height: 82vh; overflow: hidden; display: flex; flex-direction: column;">
+                        <div class="modal-header-row">
+                            <h3>Mortality Rate for the Past 15 Days</h3>
+                            <button id="close-mortality-info-modal-btn" class="modal-close-btn" title="Close">&times;</button>
+                        </div>
+                        <div class="table-wrap" style="flex: 1; overflow: auto; padding-top: 10px;">
+                            <table class="data-table product-table" id="mortality-info-table">
+                                <thead>
+                                    <tr><th>Building</th></tr>
+                                </thead>
+                                <tbody id="mortality-info-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div id="electric-info-modal" class="modal hidden">
+                    <div class="modal-content electric-info-modal-content" style="max-width: 96vw; width: 96vw; max-height: 82vh; overflow: hidden; display: flex; flex-direction: column;">
+                        <div class="modal-header-row">
+                            <h3>Electric Consumption for the Past 15 Days</h3>
+                            <button id="close-electric-info-modal-btn" class="modal-close-btn" title="Close">&times;</button>
+                        </div>
+                        <div class="table-wrap" style="flex: 1; overflow: auto; padding-top: 10px;">
+                            <table class="data-table product-table" id="electric-info-table">
+                                <thead>
+                                    <tr><th>Building</th></tr>
+                                </thead>
+                                <tbody id="electric-info-body"></tbody>
+                            </table>
                         </div>
                     </div>
                 </div>
@@ -829,6 +867,8 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
             'add-remove-building-modal',
             'upload-bldg-report-modal',
             'mass-vaccination-modal',
+            'mortality-info-modal',
+            'electric-info-modal',
         ];
 
         function setModalVisibility(modalOrId, isOpen) {
@@ -836,13 +876,18 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                 ? document.getElementById(modalOrId)
                 : modalOrId;
             if (!modal) return;
+            if (!isOpen) {
+                const active = document.activeElement;
+                if (active && modal.contains(active)) active.blur();
+            }
             modal.classList.toggle('hidden', !isOpen);
             modal.hidden = !isOpen;
-            modal.setAttribute('aria-hidden', String(!isOpen));
             if (isOpen) {
+                modal.removeAttribute('aria-hidden');
                 modal.style.setProperty('display', 'flex', 'important');
                 modal.style.setProperty('z-index', '9999');
             } else {
+                modal.setAttribute('aria-hidden', 'true');
                 modal.style.removeProperty('display');
                 modal.style.removeProperty('z-index');
             }
@@ -942,6 +987,117 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
         };
 
         const closeLayerModal = () => setModalVisibility(layerModal, false);
+
+        const closeMortalityInfoModal = () => setModalVisibility(document.getElementById('mortality-info-modal'), false);
+        document.getElementById('close-mortality-info-modal-btn').onclick = closeMortalityInfoModal;
+
+        const closeElectricInfoModal = () => setModalVisibility(document.getElementById('electric-info-modal'), false);
+        document.getElementById('close-electric-info-modal-btn').onclick = closeElectricInfoModal;
+
+        const toMortalityTotal = (r) => ['morta_normal', 'morta_sipon', 'morta_prolapse', 'morta_others', 'morta_culled']
+            .reduce((sum, key) => sum + (Number(r[key]) || 0), 0);
+
+        const loadMortalityInfoTable = async () => {
+            const tableBody = document.getElementById('mortality-info-body');
+            const theadRow = document.querySelector('#mortality-info-table thead tr');
+            if (!tableBody || !theadRow) return;
+            try {
+                const [buildingsRes, reportsRes] = await Promise.all([
+                    fetch('/api/layer-buildings-reports/buildings/active', { headers: getAuthHeaders() }),
+                    fetch('/api/layer-buildings-reports', { headers: getAuthHeaders() }),
+                ]);
+                const buildings = buildingsRes.ok ? await buildingsRes.json() : [];
+                const reports = reportsRes.ok ? await reportsRes.json() : [];
+                if (!Array.isArray(buildings) || buildings.length === 0) {
+                    tableBody.innerHTML = '<tr><td colspan="16" style="text-align:center; padding: 20px;">No active buildings</td></tr>';
+                    return;
+                }
+                const today = new Date();
+                const dates = [];
+                for (let i = 14; i >= 0; i--) {
+                    const d = new Date(today);
+                    d.setDate(today.getDate() - i);
+                    dates.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+                }
+                const reportsByKey = {};
+                (reports || []).forEach(r => {
+                    const d = String(r.date).slice(0, 10);
+                    const bid = String(r.building_id);
+                    if (!reportsByKey[bid]) reportsByKey[bid] = {};
+                    reportsByKey[bid][d] = toMortalityTotal(r);
+                });
+                while (theadRow.children.length > 1) theadRow.removeChild(theadRow.lastChild);
+                dates.forEach(d => {
+                    const th = document.createElement('th');
+                    const dateObj = new Date(d + 'T00:00:00');
+                    th.textContent = dateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+                    theadRow.appendChild(th);
+                });
+                tableBody.innerHTML = buildings.map(b => {
+                    const bid = String(b.building_id || b.id);
+                    const name = b.building_name || bid;
+                    const cells = dates.map(d => {
+                        const v = reportsByKey[bid] && reportsByKey[bid][d] ? reportsByKey[bid][d] : 0;
+                        return `<td>${v}</td>`;
+                    }).join('');
+                    return `<tr><td style="font-weight: 600;">${name}</td>${cells}</tr>`;
+                }).join('');
+            } catch (err) {
+                console.error('Failed to load mortality info table', err);
+                tableBody.innerHTML = '<tr><td colspan="16" style="text-align:center; padding: 20px; color: #e74c3c;">Failed to load data</td></tr>';
+            }
+        };
+
+        const loadElectricInfoTable = async () => {
+            const tableBody = document.getElementById('electric-info-body');
+            const theadRow = document.querySelector('#electric-info-table thead tr');
+            if (!tableBody || !theadRow) return;
+            try {
+                const [buildingsRes, reportsRes] = await Promise.all([
+                    fetch('/api/layer-buildings-reports/buildings/active', { headers: getAuthHeaders() }),
+                    fetch('/api/layer-buildings-reports', { headers: getAuthHeaders() }),
+                ]);
+                const buildings = buildingsRes.ok ? await buildingsRes.json() : [];
+                const reports = reportsRes.ok ? await reportsRes.json() : [];
+                if (!Array.isArray(buildings) || buildings.length === 0) {
+                    tableBody.innerHTML = '<tr><td colspan="16" style="text-align:center; padding: 20px;">No active buildings</td></tr>';
+                    return;
+                }
+                const today = new Date();
+                const dates = [];
+                for (let i = 14; i >= 0; i--) {
+                    const d = new Date(today);
+                    d.setDate(today.getDate() - i);
+                    dates.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+                }
+                const reportsByKey = {};
+                (reports || []).forEach(r => {
+                    const d = String(r.date).slice(0, 10);
+                    const bid = String(r.building_id);
+                    if (!reportsByKey[bid]) reportsByKey[bid] = {};
+                    reportsByKey[bid][d] = Number(r.actual_electric_consumption) || 0;
+                });
+                while (theadRow.children.length > 1) theadRow.removeChild(theadRow.lastChild);
+                dates.forEach(d => {
+                    const th = document.createElement('th');
+                    const dateObj = new Date(d + 'T00:00:00');
+                    th.textContent = dateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+                    theadRow.appendChild(th);
+                });
+                tableBody.innerHTML = buildings.map(b => {
+                    const bid = String(b.building_id || b.id);
+                    const name = b.building_name || bid;
+                    const cells = dates.map(d => {
+                        const v = reportsByKey[bid] && reportsByKey[bid][d] ? reportsByKey[bid][d] : 0;
+                        return `<td>${v}</td>`;
+                    }).join('');
+                    return `<tr><td style="font-weight: 600;">${name}</td>${cells}</tr>`;
+                }).join('');
+            } catch (err) {
+                console.error('Failed to load electric info table', err);
+                tableBody.innerHTML = '<tr><td colspan="16" style="text-align:center; padding: 20px; color: #e74c3c;">Failed to load data</td></tr>';
+            }
+        };
 
         document.getElementById('open-building-modal').onclick = async () => {
             openExclusiveModal('building-modal');
@@ -1291,13 +1447,30 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                     reportsByBuilding[r.building_id].push(r);
                 });
                 Object.values(reportsByBuilding).forEach(list => list.sort((a, b) => String(a.date).localeCompare(String(b.date))));
-                const latestUsage = (field) => Object.values(reportsByBuilding).reduce((sum, list) => {
-                    const latest = list[list.length - 1];
-                    const previous = list.length > 1 ? list[list.length - 2] : null;
-                    return sum + Math.max(toNumber(latest?.[field]) - (previous ? toNumber(previous[field]) : 0), 0);
-                }, 0);
-                const totalElectric = latestUsage('electricity_reading');
-                const totalWater = latestUsage('water_reading');
+
+                const activeBuildingIds = new Set((buildings || []).map(b => b.building_id));
+                const activeReports = (reports || []).filter(r => activeBuildingIds.has(r.building_id));
+
+                const reportsByDate = {};
+                activeReports.forEach(r => {
+                    const d = String(r.date).slice(0, 10);
+                    if (!reportsByDate[d]) reportsByDate[d] = [];
+                    reportsByDate[d].push(r);
+                });
+                const consumptionSortedDates = Object.keys(reportsByDate).sort();
+                const consumptionTodayDate = consumptionSortedDates.length > 0 ? consumptionSortedDates[consumptionSortedDates.length - 1] : null;
+                const consumptionYesterdayDate = consumptionSortedDates.length > 1 ? consumptionSortedDates[consumptionSortedDates.length - 2] : null;
+
+                const sumConsumption = (date, field) => {
+                    if (!date || !reportsByDate[date]) return 0;
+                    return reportsByDate[date].reduce((sum, r) => {
+                        const val = parseFloat(String(r[field] || '0').replace(/,/g, ''));
+                        return sum + (Number.isNaN(val) ? 0 : val);
+                    }, 0);
+                };
+
+                const totalElectric = sumConsumption(consumptionTodayDate, 'actual_electric_consumption');
+                const totalWater = sumConsumption(consumptionTodayDate, 'actual_water_consumption');
                 setCard('electric-value', totalElectric > 0 ? `${Math.round(totalElectric).toLocaleString('en-US')} KWH` : '-');
                 setCard('water-value', totalWater > 0 ? `${Math.round(totalWater).toLocaleString('en-US')} liter` : '-');
 
@@ -1326,13 +1499,8 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                         el.style.color = '';
                     }
                 };
-                const yesterdayUsage = (field) => Object.values(reportsByBuilding).reduce((sum, list) => {
-                    const previous = list.length > 1 ? list[list.length - 2] : null;
-                    const prev2 = list.length > 2 ? list[list.length - 3] : null;
-                    return sum + Math.max((previous ? toNumber(previous[field]) : 0) - (prev2 ? toNumber(prev2[field]) : 0), 0);
-                }, 0);
-                const yesterdayElectric = yesterdayUsage('electricity_reading');
-                const yesterdayWater = yesterdayUsage('water_reading');
+                const yesterdayElectric = sumConsumption(consumptionYesterdayDate, 'actual_electric_consumption');
+                const yesterdayWater = sumConsumption(consumptionYesterdayDate, 'actual_water_consumption');
                 setTrend('electric-trend', totalElectric, yesterdayElectric, '#e74c3c', '#27ae60');
                 setTrend('water-trend', totalWater, yesterdayWater, '#e74c3c', '#27ae60');
 
@@ -1570,7 +1738,7 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
         };
 
         const editMassVaccModal = document.getElementById('mass-vacc-edit-modal');
-        const closeEditMassVaccModal = () => editMassVaccModal.classList.add('hidden');
+        const closeEditMassVaccModal = () => setModalVisibility(editMassVaccModal, false);
         document.getElementById('close-mass-vacc-edit-modal-btn').onclick = closeEditMassVaccModal;
         editMassVaccModal.onclick = (e) => { if (e.target === editMassVaccModal) closeEditMassVaccModal(); };
 
@@ -1879,9 +2047,9 @@ let buildingViewBuildings = [];
 
                 const feedsByDate = {};
                 (feedsRecords || []).forEach(rec => {
-                    const d = new Date(rec.last_updated);
-                    const key = isNaN(d.getTime()) ? String(rec.last_updated).slice(0, 10) : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-if (!key) return;
+                    const d = new Date(rec.date);
+                    const key = isNaN(d.getTime()) ? String(rec.date || rec.last_updated).slice(0, 10) : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                    if (!key) return;
                     if (!feedsByDate[key]) feedsByDate[key] = [];
                     feedsByDate[key].push(rec);
                 });
@@ -2102,6 +2270,49 @@ const feedTypes = [...new Set(feeds.map(f => f.category).filter(Boolean))].join(
         loadBuildingViewTabs();
         loadLayerCards();
         loadMassVaccSchedule();
+
+        const mortalityIcon = document.getElementById('mortality-info-icon');
+        const mortalityModal = document.getElementById('mortality-info-modal');
+        const electricIcon = document.getElementById('electric-info-icon');
+        const electricModal = document.getElementById('electric-info-modal');
+
+        let mortalityHideTimer = null;
+        const clearMortalityHide = () => { if (mortalityHideTimer) { clearTimeout(mortalityHideTimer); mortalityHideTimer = null; } };
+        const openMortalityInfoModal = () => {
+            clearMortalityHide();
+            loadMortalityInfoTable().catch(() => {});
+            document.body.appendChild(mortalityModal);
+            setModalVisibility(mortalityModal, true);
+        };
+        if (mortalityIcon && mortalityModal) {
+            mortalityIcon.addEventListener('click', (e) => { e.stopPropagation(); openMortalityInfoModal(); });
+            mortalityIcon.addEventListener('mouseenter', openMortalityInfoModal);
+            mortalityIcon.addEventListener('mouseleave', () => {
+                clearMortalityHide();
+                mortalityHideTimer = setTimeout(() => closeMortalityInfoModal(), 150);
+            });
+            mortalityModal.addEventListener('mouseenter', clearMortalityHide);
+            mortalityModal.addEventListener('mouseleave', () => closeMortalityInfoModal());
+        }
+
+        let electricHideTimer = null;
+        const clearElectricHide = () => { if (electricHideTimer) { clearTimeout(electricHideTimer); electricHideTimer = null; } };
+        const openElectricInfoModal = () => {
+            clearElectricHide();
+            loadElectricInfoTable().catch(() => {});
+            document.body.appendChild(electricModal);
+            setModalVisibility(electricModal, true);
+        };
+        if (electricIcon && electricModal) {
+            electricIcon.addEventListener('click', (e) => { e.stopPropagation(); openElectricInfoModal(); });
+            electricIcon.addEventListener('mouseenter', openElectricInfoModal);
+            electricIcon.addEventListener('mouseleave', () => {
+                clearElectricHide();
+                electricHideTimer = setTimeout(() => closeElectricInfoModal(), 150);
+            });
+            electricModal.addEventListener('mouseenter', clearElectricHide);
+            electricModal.addEventListener('mouseleave', () => closeElectricInfoModal());
+        }
     }
 
     function initializeModule(contentArea) {
