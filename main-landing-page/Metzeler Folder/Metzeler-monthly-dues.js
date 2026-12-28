@@ -2,7 +2,7 @@ if (typeof ModuleComponents === 'undefined') { window.ModuleComponents = {}; }
 
 ModuleComponents['metz-monthly-dues'] = (container) => {
     container.innerHTML = `
-        <div class="module-dashboard">
+        <div class="module-dashboard" style="display: flex; flex-direction: column; height: calc(100vh - 150px);">
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%;">
                 <h1>Monthly Dues</h1>
             </div>
@@ -17,11 +17,11 @@ ModuleComponents['metz-monthly-dues'] = (container) => {
                 </button>
             </div>
 
-            <div class="card" style="margin-top: 20px;">
+            <div class="card monthly-dues-card">
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px;">
                     <h2 style="margin: 0;">Monthly Dues</h2>
                 </div>
-                <div class="table-wrap" style="max-height: 50vh; overflow: auto;">
+                <div class="table-wrap monthly-dues-table-wrap" style="overflow: auto;">
                     <table class="data-table" id="monthly-dues-table" style="min-width: 900px;">
                         <thead>
                             <tr>
@@ -62,13 +62,19 @@ ModuleComponents['metz-monthly-dues'] = (container) => {
                     </div>
                     <div class="modal-field">
                         <label>Branch/Category</label>
-                        <select id="add-dues-branch" class="modal-select">
-                            <option value="">Select Branch/Category</option>
-                        </select>
+                        <div class="branch-category-input-wrap">
+                            <input type="text" id="add-dues-branch" placeholder="Type or select Branch/Category" autocomplete="off" />
+                            <button type="button" id="add-dues-branch-dropdown" class="branch-dropdown-btn" aria-label="Show past categories">&#9662;</button>
+                            <div id="add-dues-branch-list" class="branch-dropdown-list" style="display: none;"></div>
+                        </div>
                     </div>
                     <div class="modal-field">
                         <label>Item</label>
-                        <input type="text" id="add-dues-item" placeholder="Enter item" />
+                        <div class="item-input-wrap">
+                            <textarea id="add-dues-item" placeholder="Enter item" rows="1" autocomplete="off"></textarea>
+                            <button type="button" id="add-dues-item-dropdown" class="item-dropdown-btn" aria-label="Show past items">&#9662;</button>
+                            <div id="add-dues-item-list" class="item-dropdown-list" style="display: none;"></div>
+                        </div>
                     </div>
                     <div class="modal-field">
                         <label>Status</label>
@@ -94,13 +100,19 @@ ModuleComponents['metz-monthly-dues'] = (container) => {
                     </div>
                     <div class="modal-field">
                         <label>Branch/Category</label>
-                        <select id="edit-dues-branch" class="modal-select">
-                            <option value="">Select Branch/Category</option>
-                        </select>
+                        <div class="branch-category-input-wrap">
+                            <input type="text" id="edit-dues-branch" placeholder="Type or select Branch/Category" autocomplete="off" />
+                            <button type="button" id="edit-dues-branch-dropdown" class="branch-dropdown-btn" aria-label="Show past categories">&#9662;</button>
+                            <div id="edit-dues-branch-list" class="branch-dropdown-list" style="display: none;"></div>
+                        </div>
                     </div>
                     <div class="modal-field">
                         <label>Item</label>
-                        <input type="text" id="edit-dues-item" placeholder="Enter item" />
+                        <div class="item-input-wrap">
+                            <textarea id="edit-dues-item" placeholder="Enter item" rows="1" autocomplete="off"></textarea>
+                            <button type="button" id="edit-dues-item-dropdown" class="item-dropdown-btn" aria-label="Show past items">&#9662;</button>
+                            <div id="edit-dues-item-list" class="item-dropdown-list" style="display: none;"></div>
+                        </div>
                     </div>
                     <div class="modal-field">
                         <label>Status</label>
@@ -115,28 +127,109 @@ ModuleComponents['metz-monthly-dues'] = (container) => {
                 </div>
             </div>
         </div>
+
+        <div id="pay-dues-modal" class="modal hidden">
+            <div class="modal-content" style="max-width: 700px; width: 95%;">
+                <div class="modal-header-row">
+                    <h3>Pay Dues</h3>
+                    <button class="modal-close-btn" id="close-pay-dues-modal">&times;</button>
+                </div>
+
+                <div class="modal-field">
+                    <label>Dues</label>
+                    <div class="branch-category-input-wrap">
+                        <input type="text" id="pay-dues-search" placeholder="Type or select dues..." autocomplete="off" />
+                        <button type="button" id="pay-dues-search-dropdown" class="branch-dropdown-btn" aria-label="Show available dues">&#9662;</button>
+                        <div id="pay-dues-search-list" class="pay-dues-search-results" style="display: none;"></div>
+                    </div>
+                </div>
+
+                <div class="modal-field">
+                    <label>Paid Dues ID</label>
+                    <input type="text" id="pay-dues-id" readonly value="PaDuID-1" />
+                </div>
+
+                <div class="modal-field">
+                    <label>Selected Dues</label>
+                    <div class="pay-dues-table-wrap">
+                        <table class="pay-dues-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 40%;">Category / Branch</th>
+                                    <th style="width: 40%;">Item</th>
+                                    <th style="width: 20%;">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="pay-dues-table-body">
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="pay-dues-empty" style="color: #666; font-size: 13px; padding: 8px 0; display: none;">No dues selected yet</div>
+                </div>
+
+                <div class="modal-field">
+                    <label>Date</label>
+                    <input type="date" id="pay-dues-date" />
+                </div>
+
+                <div class="modal-field">
+                    <label>Amount</label>
+                    <input type="text" id="pay-dues-amount" class="amount-format-input" placeholder="P 0.00" />
+                </div>
+
+                <div class="modal-field">
+                    <label>Bank / Source</label>
+                    <input type="text" id="pay-dues-bank" placeholder="Enter bank or source" />
+                </div>
+
+                <div class="modal-tab-actions pay-dues-actions">
+                    <button type="button" id="pay-dues-cancel-btn" class="btn-secondary" style="padding: 8px 14px;">Cancel</button>
+                    <button type="button" id="pay-dues-save-btn" class="btn-primary" style="padding: 8px 14px;">Save Payment</button>
+                </div>
+            </div>
+        </div>
     `;
 
     const branchCategories = [];
+    let paidDuesMap = {};
 
-    function populateBranchCategorySelects(selectedBranch) {
+    function refreshBranchCategoryOptions() {
         ['add-dues-branch', 'edit-dues-branch'].forEach((id) => {
-            const select = document.getElementById(id);
-            if (!select) return;
-            const previous = select.value;
-            select.innerHTML = '<option value="">Select Branch/Category</option>';
-            branchCategories.forEach((category) => {
-                const option = document.createElement('option');
-                option.value = category;
-                option.textContent = category;
-                select.appendChild(option);
-            });
-            if (selectedBranch && branchCategories.includes(selectedBranch)) {
-                select.value = selectedBranch;
-            } else if (previous && branchCategories.includes(previous)) {
-                select.value = previous;
+            const list = document.getElementById(id + '-list');
+            if (!list) return;
+            list.innerHTML = '';
+            if (branchCategories.length === 0) {
+                const empty = document.createElement('div');
+                empty.style.padding = '8px';
+                empty.style.color = '#666';
+                empty.style.fontSize = '13px';
+                empty.textContent = 'No saved categories';
+                list.appendChild(empty);
+                return;
             }
+            branchCategories.forEach((category) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = category;
+                btn.addEventListener('click', () => {
+                    document.getElementById(id).value = category;
+                    list.style.display = 'none';
+                });
+                list.appendChild(btn);
+            });
         });
+    }
+
+    function toggleBranchDropdown(id) {
+        const list = document.getElementById(id + '-list');
+        if (!list) return;
+        const isVisible = list.style.display === 'block';
+        ['add-dues-branch', 'edit-dues-branch'].forEach((otherId) => {
+            if (otherId === id) return;
+            const otherList = document.getElementById(otherId + '-list');
+            if (otherList) otherList.style.display = 'none';
+        });
+        list.style.display = isVisible ? 'none' : 'block';
     }
 
     function addBranchCategory(category) {
@@ -145,6 +238,89 @@ ModuleComponents['metz-monthly-dues'] = (container) => {
             branchCategories.push(trimmed);
         }
     }
+
+    ['add-dues-branch', 'edit-dues-branch'].forEach((id) => {
+        const btn = document.getElementById(id + '-dropdown');
+        if (btn) {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                toggleBranchDropdown(id);
+            });
+        }
+    });
+
+    const itemHistory = [];
+
+    function refreshItemOptions() {
+        ['add-dues-item', 'edit-dues-item'].forEach((id) => {
+            const list = document.getElementById(id + '-list');
+            if (!list) return;
+            list.innerHTML = '';
+            if (itemHistory.length === 0) {
+                const empty = document.createElement('div');
+                empty.style.padding = '8px';
+                empty.style.color = '#666';
+                empty.style.fontSize = '13px';
+                empty.textContent = 'No saved items';
+                list.appendChild(empty);
+                return;
+            }
+            itemHistory.forEach((item) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = item;
+                btn.addEventListener('click', () => {
+                    document.getElementById(id).value = item;
+                    list.style.display = 'none';
+                });
+                list.appendChild(btn);
+            });
+        });
+    }
+
+    function toggleItemDropdown(id) {
+        const list = document.getElementById(id + '-list');
+        if (!list) return;
+        const isVisible = list.style.display === 'block';
+        ['add-dues-item', 'edit-dues-item'].forEach((otherId) => {
+            if (otherId === id) return;
+            const otherList = document.getElementById(otherId + '-list');
+            if (otherList) otherList.style.display = 'none';
+        });
+        list.style.display = isVisible ? 'none' : 'block';
+    }
+
+    function addItemHistory(item) {
+        const trimmed = item.trim();
+        if (trimmed && !itemHistory.includes(trimmed)) {
+            itemHistory.push(trimmed);
+        }
+    }
+
+    ['add-dues-item', 'edit-dues-item'].forEach((id) => {
+        const btn = document.getElementById(id + '-dropdown');
+        if (btn) {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                toggleItemDropdown(id);
+            });
+        }
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.branch-category-input-wrap')) {
+            ['add-dues-branch', 'edit-dues-branch'].forEach((id) => {
+                const list = document.getElementById(id + '-list');
+                if (list) list.style.display = 'none';
+            });
+        }
+        if (!e.target.closest('.item-input-wrap')) {
+            ['add-dues-item', 'edit-dues-item'].forEach((id) => {
+                const list = document.getElementById(id + '-list');
+                if (list) list.style.display = 'none';
+            });
+        }
+    });
 
     function switchDuesTab(tab) {
         const isAdd = tab === 'add';
@@ -174,22 +350,45 @@ ModuleComponents['metz-monthly-dues'] = (container) => {
         }[ch]));
     }
 
-    function getMonthColumns() {
-        const columns = [];
+    function getMonthInfo() {
+        const info = [];
         const now = new Date();
         for (let i = 0; i < 6; i += 1) {
             const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
             const label = date.toLocaleString('en-US', { month: 'short', year: 'numeric' });
-            columns.push(label.charAt(0).toUpperCase() + label.slice(1));
+            info.push({
+                label: label.charAt(0).toUpperCase() + label.slice(1),
+                year: date.getFullYear(),
+                month: date.getMonth() + 1
+            });
         }
-        return columns;
+        return info;
+    }
+
+    function getPaidCellText(payment) {
+        const amount = formatAmount(payment.amount);
+        return escapeHtml(payment.payment_date) + ' / ' + amount + ' / ' + escapeHtml(payment.bank_source || '');
+    }
+
+    function findMonthColumnIndex(monthInfo, paymentDate) {
+        if (!paymentDate) return -1;
+        const parts = String(paymentDate).split('-');
+        if (parts.length < 2) return -1;
+        const payYear = parseInt(parts[0], 10);
+        const payMonth = parseInt(parts[1], 10);
+        for (let i = 0; i < monthInfo.length; i += 1) {
+            if (monthInfo[i].year === payYear && monthInfo[i].month === payMonth) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     function renderMonthlyDuesTable(rows) {
         const table = document.getElementById('monthly-dues-table');
         if (!table) return;
 
-        const columns = getMonthColumns();
+        const monthInfo = getMonthInfo();
         const grouped = new Map();
 
         rows.forEach((row) => {
@@ -199,20 +398,28 @@ ModuleComponents['metz-monthly-dues'] = (container) => {
 
         const categories = Array.from(grouped.keys()).sort((a, b) => a.localeCompare(b));
         let html = '<thead><tr><th style="width: 320px;"></th>';
-        columns.forEach((month) => {
-            html += '<th style="text-align: center;">' + escapeHtml(month) + '</th>';
+        monthInfo.forEach((m) => {
+            html += '<th style="text-align: center;">' + escapeHtml(m.label) + '</th>';
         });
         html += '</tr></thead><tbody>';
 
         if (categories.length === 0) {
-            html += '<tr><td colspan="' + (1 + columns.length) + '" style="text-align: center; color: #666; padding: 16px;">No dues records yet</td></tr>';
+            html += '<tr><td colspan="' + (1 + monthInfo.length) + '" style="text-align: center; color: #666; padding: 16px;">No dues records yet</td></tr>';
         } else {
             categories.forEach((category) => {
                 const items = grouped.get(category);
-                html += '<tr><td colspan="' + (1 + columns.length) + '" style="background: #f3eee4; font-weight: 700;">' + escapeHtml(category) + '</td></tr>';
+                html += '<tr><td colspan="' + (1 + monthInfo.length) + '" style="background: #f3eee4; font-weight: 700;">' + escapeHtml(category) + '</td></tr>';
                 items.forEach((item) => {
+                    const payment = paidDuesMap[item.id];
+                    const colIndex = payment ? findMonthColumnIndex(monthInfo, payment.payment_date) : -1;
                     html += '<tr><td style="padding-left: 32px;">' + escapeHtml(item.item) + '</td>';
-                    for (let i = 0; i < columns.length; i += 1) html += '<td></td>';
+                    for (let i = 0; i < monthInfo.length; i += 1) {
+                        if (colIndex === i && payment) {
+                            html += '<td style="text-align: center; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="' + escapeHtml(payment.payment_date + ' | P ' + payment.amount + ' | ' + (payment.bank_source || '')) + '">' + getPaidCellText(payment) + '</td>';
+                        } else {
+                            html += '<td></td>';
+                        }
+                    }
                     html += '</tr>';
                 });
             });
@@ -233,12 +440,39 @@ ModuleComponents['metz-monthly-dues'] = (container) => {
                 throw new Error(err.error || 'Failed to load dues');
             }
             const rows = await res.json();
+            paidDuesMap = {};
+            try {
+                const paidRes = await fetch('/api/metzeler/paid-dues', {
+                    headers: token ? { Authorization: `Bearer ${token}` } : {}
+                });
+                if (paidRes.ok) {
+                    const paidDues = await paidRes.json();
+                    for (const pd of paidDues) {
+                        for (const it of (pd.items || [])) {
+                            paidDuesMap[it.dues_id] = {
+                                paid_dues_id: pd.paid_dues_id,
+                                payment_date: pd.payment_date,
+                                amount: pd.amount,
+                                bank_source: pd.bank_source
+                            };
+                        }
+                    }
+                }
+            } catch (e) {
+                console.error('Failed to load paid dues:', e);
+            }
+            const activeRows = rows.filter((row) => row.status === 'Active');
             branchCategories.length = 0;
-            Array.from(new Set(rows.map((row) => row.branch_category).filter(Boolean)))
+            Array.from(new Set(activeRows.map((row) => row.branch_category).filter(Boolean)))
                 .sort((a, b) => a.localeCompare(b))
                 .forEach((category) => branchCategories.push(category));
-            populateBranchCategorySelects();
-            renderMonthlyDuesTable(rows);
+            itemHistory.length = 0;
+            Array.from(new Set(activeRows.map((row) => row.item).filter(Boolean)))
+                .sort((a, b) => a.localeCompare(b))
+                .forEach((item) => itemHistory.push(item));
+            refreshBranchCategoryOptions();
+            refreshItemOptions();
+            renderMonthlyDuesTable(activeRows);
         } catch (err) {
             const table = document.getElementById('monthly-dues-table');
             if (table) {
@@ -314,6 +548,230 @@ ModuleComponents['metz-monthly-dues'] = (container) => {
             alert('Dues added successfully!');
         } catch (err) {
             alert('Error: ' + err.message);
+        }
+    });
+
+    const payDuesSelection = [];
+
+    function formatAmount(value) {
+        const numeric = String(value).replace(/[^0-9.]/g, '');
+        if (!numeric) return 'P 0.00';
+        const parts = numeric.split('.');
+        const intPart = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        const decPart = parts.length > 1 ? '.' + parts[1].slice(0, 2) : '.00';
+        return 'P ' + intPart + decPart;
+    }
+
+    function renderPayDuesTable() {
+        const tbody = document.getElementById('pay-dues-table-body');
+        const empty = document.getElementById('pay-dues-empty');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+        if (payDuesSelection.length === 0) {
+            empty.style.display = 'block';
+            return;
+        }
+        empty.style.display = 'none';
+        payDuesSelection.forEach((dues, index) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML =
+                '<td>' + escapeHtml(dues.branch_category) + '</td>' +
+                '<td>' + escapeHtml(dues.item) + '</td>' +
+                '<td style="text-align: center;"><button type="button" class="pay-dues-delete" data-index="' + index + '">&times;</button></td>';
+            tbody.appendChild(tr);
+        });
+
+        tbody.querySelectorAll('.pay-dues-delete').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const idx = parseInt(btn.getAttribute('data-index'), 10);
+                payDuesSelection.splice(idx, 1);
+                renderPayDuesTable();
+            });
+        });
+    }
+
+    const payModal = document.getElementById('pay-dues-modal');
+    const payDuesSearch = document.getElementById('pay-dues-search');
+    const payDuesDropdownBtn = document.getElementById('pay-dues-search-dropdown');
+    const payDuesList = document.getElementById('pay-dues-search-list');
+    let paySearchTimeout;
+
+    document.getElementById('pay-dues-btn').addEventListener('click', () => {
+        payDuesSelection.length = 0;
+        renderPayDuesTable();
+        document.getElementById('pay-dues-id').value = 'PaDuID-1';
+        document.getElementById('pay-dues-date').value = '';
+        document.getElementById('pay-dues-amount').value = '';
+        document.getElementById('pay-dues-bank').value = '';
+        document.getElementById('pay-dues-search').value = '';
+        payDuesList.style.display = 'none';
+        payModal.classList.remove('hidden');
+        document.getElementById('pay-dues-search').focus();
+    });
+
+    document.getElementById('close-pay-dues-modal').addEventListener('click', () => {
+        payModal.classList.add('hidden');
+    });
+    payModal.addEventListener('click', (e) => {
+        if (e.target === payModal) payModal.classList.add('hidden');
+    });
+    document.getElementById('pay-dues-cancel-btn').addEventListener('click', () => {
+        payModal.classList.add('hidden');
+    });
+
+    async function renderPayDuesList(rows) {
+        const selectedIds = new Set(payDuesSelection.map((d) => d.id));
+        const availableRows = rows.filter((row) => !selectedIds.has(row.id));
+        payDuesList.innerHTML = '';
+        if (availableRows.length === 0) {
+            payDuesList.innerHTML = '<div class="empty">No active dues</div>';
+        } else {
+            availableRows.forEach((row) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.style.cssText = 'display: block; width: 100%; text-align: left; padding: 8px; border: none; background: transparent; cursor: pointer; font-size: 13px;';
+                btn.innerHTML = '<strong>DuID-' + row.id + '</strong> · ' + escapeHtml(row.branch_category) + ' · ' + escapeHtml(row.item) +
+                    ' <span style="color: #1a7f37;">(Active)</span>';
+                btn.addEventListener('click', () => {
+                    payDuesSelection.push({ id: row.id, branch_category: row.branch_category, item: row.item });
+                    renderPayDuesTable();
+                    renderPayDuesList(rows);
+                    payDuesSearch.value = '';
+                    payDuesList.style.display = 'none';
+                });
+                payDuesList.appendChild(btn);
+            });
+        }
+    }
+
+    async function fetchActiveDues() {
+        const token = getToken();
+        const res = await fetch('/api/metzeler/dues', {
+            headers: token ? { Authorization: `Bearer ${token}` } : {}
+        });
+        if (!res.ok) throw new Error('Failed to load dues');
+        return res.json();
+    }
+
+    payDuesSearch.addEventListener('input', () => {
+        clearTimeout(paySearchTimeout);
+        const query = payDuesSearch.value.trim();
+        if (!query) {
+            payDuesList.style.display = 'none';
+            return;
+        }
+        paySearchTimeout = setTimeout(async () => {
+            try {
+                const allRows = await fetchActiveDues();
+                const rows = allRows.filter((row) => row.status === 'Active' &&
+                    (row.branch_category.toLowerCase().includes(query.toLowerCase()) ||
+                     row.item.toLowerCase().includes(query.toLowerCase())));
+                payDuesList.innerHTML = '';
+                await renderPayDuesList(rows);
+                payDuesList.style.display = 'block';
+            } catch (err) {
+                payDuesList.style.display = 'block';
+                payDuesList.innerHTML = '<div class="empty">Error: ' + escapeHtml(err.message) + '</div>';
+            }
+        }, 250);
+    });
+
+    payDuesDropdownBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const isVisible = payDuesList.style.display === 'block';
+        if (isVisible) {
+            payDuesList.style.display = 'none';
+            return;
+        }
+        payDuesList.style.display = 'block';
+        payDuesList.innerHTML = '<div class="empty" style="padding: 8px; color: #666; font-size: 13px;">Loading...</div>';
+        try {
+            const allRows = await fetchActiveDues();
+            const rows = allRows.filter((row) => row.status === 'Active');
+            await renderPayDuesList(rows);
+        } catch (err) {
+            payDuesList.innerHTML = '<div class="empty">Error: ' + escapeHtml(err.message) + '</div>';
+        }
+    });
+
+    document.getElementById('pay-dues-amount').addEventListener('input', (e) => {
+        const input = e.target;
+        const val = input.value;
+        if (!val) {
+            input.value = '';
+            return;
+        }
+        const numeric = val.replace(/[^0-9.]/g, '');
+        if (!numeric) {
+            input.value = '';
+            return;
+        }
+        const parts = numeric.split('.');
+        const intPart = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        const decPart = parts.length > 1 ? '.' + parts[1].slice(0, 2) : '';
+        input.value = 'P ' + intPart + decPart;
+    });
+
+    document.getElementById('pay-dues-save-btn').addEventListener('click', async () => {
+        if (payDuesSelection.length === 0) {
+            alert('Please select at least one dues to pay');
+            return;
+        }
+        const date = document.getElementById('pay-dues-date').value;
+        const amountRaw = document.getElementById('pay-dues-amount').value;
+        const bank = document.getElementById('pay-dues-bank').value.trim();
+        if (!date || !amountRaw || !bank) {
+            alert('Date, Amount, and Bank/Source are required');
+            return;
+        }
+        const amountNum = parseFloat(String(amountRaw).replace(/[^0-9.]/g, ''));
+        if (isNaN(amountNum) || amountNum <= 0) {
+            alert('Please enter a valid amount');
+            return;
+        }
+        try {
+            const token = getToken();
+            const res = await fetch('/api/metzeler/paid-dues', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(token ? { Authorization: `Bearer ${token}` } : {})
+                },
+                body: JSON.stringify({
+                    payment_date: date,
+                    amount: amountNum,
+                    bank_source: bank,
+                    dues_ids: payDuesSelection.map((d) => d.id)
+                })
+            });
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.error || 'Failed to save payment');
+            }
+            await res.json();
+            await loadMonthlyDues();
+            payModal.classList.add('hidden');
+            alert('Payment saved successfully!');
+        } catch (err) {
+            alert('Error: ' + err.message);
+        }
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.branch-category-input-wrap') && !e.target.closest('.pay-dues-search-results')) {
+            payDuesList.style.display = 'none';
+        }
+        if (!e.target.closest('.branch-category-input-wrap')) {
+            ['add-dues-branch', 'edit-dues-branch'].forEach((id) => {
+                const list = document.getElementById(id + '-list');
+                if (list) list.style.display = 'none';
+            });
+        }
+        if (!e.target.closest('.item-input-wrap')) {
+            ['add-dues-item', 'edit-dues-item'].forEach((id) => {
+                const list = document.getElementById(id + '-list');
+                if (list) list.style.display = 'none';
+            });
         }
     });
 
@@ -410,6 +868,7 @@ ModuleComponents['metz-monthly-dues'] = (container) => {
             const updated = await res.json();
             document.getElementById('edit-dues-id').value = 'DuID-' + updated.id;
             addBranchCategory(updated.branch_category);
+            addItemHistory(item);
             await loadMonthlyDues();
             document.getElementById('edit-dues-branch').value = updated.branch_category;
             alert('Dues updated successfully!');

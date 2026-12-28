@@ -1487,6 +1487,26 @@ body {
     padding: 6px 8px;
 }
 
+#monthly-dues-table th,
+#monthly-dues-table td {
+    padding: 6px 10px !important;
+}
+
+.monthly-dues-card {
+    margin-top: 12px;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.monthly-dues-table-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow: auto;
+}
+
 .petty-transactions-card {
     padding: 15px 20px;
     width: 100%;
@@ -2177,6 +2197,242 @@ input[type="date"].modal-select {
     font-weight: 700;
     background: #fff;
     color: #1a1f2e;
+}
+
+.branch-category-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+}
+
+.branch-category-input-wrap input {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 10px;
+    border: 1px solid #D6D6D6;
+    border-radius: 6px;
+    font-size: 14px;
+    background: #fff;
+    color: #1a1f2e;
+    box-sizing: border-box;
+}
+
+.branch-dropdown-btn {
+    flex: 0 0 auto;
+    width: 38px;
+    height: 38px;
+    border: 1px solid #D6D6D6;
+    border-radius: 6px;
+    background: #fff;
+    color: #1a1f2e;
+    cursor: pointer;
+    font-size: 12px;
+    line-height: 1;
+}
+
+.branch-dropdown-btn:hover {
+    background: #f3eee4;
+}
+
+.branch-dropdown-list {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    background: #fff;
+    border: 1px solid #D6D6D6;
+    border-radius: 6px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.12);
+    max-height: 200px;
+    overflow-y: auto;
+    z-index: 20;
+}
+
+.branch-dropdown-list button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 8px 10px;
+    border: none;
+    background: transparent;
+    font-size: 13px;
+    color: #1a1f2e;
+    cursor: pointer;
+}
+
+.branch-dropdown-list button:hover {
+    background: #f3eee4;
+}
+
+.item-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    width: 100%;
+}
+
+.item-input-wrap textarea {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 10px;
+    border: 1px solid #D6D6D6;
+    border-radius: 6px;
+    font-size: 14px;
+    background: #fff;
+    color: #1a1f2e;
+    box-sizing: border-box;
+    min-height: 38px;
+    resize: vertical;
+}
+
+.item-dropdown-btn {
+    flex: 0 0 auto;
+    width: 38px;
+    height: 38px;
+    border: 1px solid #D6D6D6;
+    border-radius: 6px;
+    background: #fff;
+    color: #1a1f2e;
+    cursor: pointer;
+    font-size: 12px;
+    line-height: 1;
+}
+
+.item-dropdown-btn:hover {
+    background: #f3eee4;
+}
+
+.item-dropdown-list {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    background: #fff;
+    border: 1px solid #D6D6D6;
+    border-radius: 6px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.12);
+    max-height: 200px;
+    overflow-y: auto;
+    z-index: 20;
+}
+
+.item-dropdown-list button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 8px 10px;
+    border: none;
+    background: transparent;
+    font-size: 13px;
+    color: #1a1f2e;
+    cursor: pointer;
+}
+
+.item-dropdown-list button:hover {
+    background: #f3eee4;
+}
+
+.pay-dues-search-results {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    background: #fff;
+    border: 1px solid #D6D6D6;
+    border-radius: 6px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.12);
+    max-height: 240px;
+    overflow-y: auto;
+    z-index: 20;
+}
+
+.pay-dues-search-results button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 8px 10px;
+    border: none;
+    background: transparent;
+    font-size: 13px;
+    color: #1a1f2e;
+    cursor: pointer;
+}
+
+.pay-dues-search-results button:hover {
+    background: #f3eee4;
+}
+
+.pay-dues-search-results .empty {
+    padding: 8px;
+    color: #666;
+    font-size: 13px;
+}
+
+.pay-dues-table-wrap {
+    max-height: 260px;
+    overflow-y: auto;
+    border: 1px solid #D6D6D6;
+    border-radius: 6px;
+}
+
+.pay-dues-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #EADECB;
+    font-size: 13px;
+}
+
+.pay-dues-table th,
+.pay-dues-table td {
+    padding: 8px 12px;
+    border-bottom: 1px solid #D6D6D6;
+    text-align: left;
+}
+
+.pay-dues-table th {
+    background: #FFD000;
+    font-weight: 600;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+}
+
+.pay-dues-table td:last-child,
+.pay-dues-table th:last-child {
+    text-align: center;
+}
+
+.pay-dues-delete {
+    background: transparent;
+    border: none;
+    color: #b42318;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.pay-dues-delete:hover {
+    color: #d32f2f;
+}
+
+.amount-format-input {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #D6D6D6;
+    border-radius: 6px;
+    font-size: 14px;
+    box-sizing: border-box;
+    background: #fff;
+    color: #1a1f2e;
+}
+
+.pay-dues-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 16px;
 }
 
 .modal-tabs {
