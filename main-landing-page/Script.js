@@ -51,6 +51,7 @@ const tabModules = {
     'metz-print': 'Metzeler Folder/Metzeler-print.js',
     'metz-master-control': 'Metzeler Folder/Metzeler-master-control.js',
     'metz-schedule-maker': 'Metzeler Folder/Metzeler-schedule-maker.js',
+    'metz-monthly-dues': 'Metzeler Folder/Metzeler-monthly-dues.js',
     'systems-user-management': 'Systems Folder/Systems-user-management.js',
     'systems-integrations': 'Systems Folder/Systems-integrations.js',
     'systems-maintenance': 'Systems Folder/Systems-maintenance.js',
@@ -121,6 +122,7 @@ const tabTitles = {
     'metz-print': 'Print',
     'metz-master-control': 'Master control',
     'metz-schedule-maker': 'Schedule Maker ( Turks )',
+    'metz-monthly-dues': 'Monthly Dues',
     'systems-user-management': 'User Management',
     'systems-integrations': 'Integrations',
     'systems-maintenance': 'Maintenance'

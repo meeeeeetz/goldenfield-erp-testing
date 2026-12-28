@@ -36,10 +36,10 @@ class FeedInventoryController {
         const query = `
             INSERT INTO feed_inventory 
             (feed_use_id, feuse_id, source_type, building_tracking_receipt, category, unit, quantity, date, driver, feed_time, status, created_by, created_at, updated_at) 
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
-            RETURNING *
-        `;
-        const result = await this.db.query(query, [
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+             RETURNING *
+         `;
+         const result = await this.db.query(query, [
             resolvedFeedUseId,
             resolvedFeUseId,
             source_type,
@@ -99,9 +99,9 @@ class FeedInventoryController {
                 const signedQuantity = row.source_type === 'consumption' ? -Math.abs(quantity) : Math.abs(quantity);
 
                 const result = await client.query(
-                    `INSERT INTO feed_inventory 
+                     `INSERT INTO feed_inventory 
                      (feed_use_id, feuse_id, source_type, building_tracking_receipt, category, unit, quantity, date, driver, feed_time, status, created_by, created_at, updated_at) 
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
                      RETURNING *`,
                     [
                         feedUseId,
