@@ -22,6 +22,15 @@ router.get('/', async (req, res) => {
     }
 });
 
+router.get('/next-id', async (req, res) => {
+    try {
+        const paidDuesId = await controller.getNextPaidDuesId();
+        res.json({ paid_dues_id: paidDuesId });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
 router.get('/:id', async (req, res) => {
     try {
         const paidDues = await controller.getPaidDuesById(req.params.id);

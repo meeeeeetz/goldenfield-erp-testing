@@ -507,6 +507,40 @@ body {
     min-width: 70px;
 }
 
+.water-info-modal-content .data-table td:first-child,
+.water-info-modal-content .data-table th:first-child {
+    text-align: left;
+    font-weight: 600;
+    min-width: 170px;
+}
+
+.water-info-modal-content .data-table td:not(:first-child) {
+    text-align: center;
+    min-width: 70px;
+}
+
+.water-info-modal-content .data-table th:not(:first-child) {
+    text-align: center;
+    min-width: 70px;
+}
+
+.production-info-modal-content .data-table td:first-child,
+.production-info-modal-content .data-table th:first-child {
+    text-align: left;
+    font-weight: 600;
+    min-width: 170px;
+}
+
+.production-info-modal-content .data-table td:not(:first-child) {
+    text-align: center;
+    min-width: 70px;
+}
+
+.production-info-modal-content .data-table th:not(:first-child) {
+    text-align: center;
+    min-width: 70px;
+}
+
 .tracking-card p {
     color: #555;
     margin: 8px 0 0;

@@ -153,6 +153,9 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                         <p class="vs-last-month">VS yesterday</p>
                     </div>
                     <div class="card tracking-card">
+                        <div class="card-info-wrap">
+                            <span class="card-info-icon" id="production-info-icon" title="More info about Production Rate">i</span>
+                        </div>
                         <h3>Production Rate</h3>
                         <p class="card-sub-label">Daily Egg Production for the whole farm</p>
                         <div class="card-value-row">
@@ -173,6 +176,9 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                         <p class="vs-last-month">VS yesterday</p>
                     </div>
                     <div class="card tracking-card">
+                        <div class="card-info-wrap">
+                            <span class="card-info-icon" id="water-info-icon" title="More info about Water Consumption">i</span>
+                        </div>
                         <h3>Water Consumption</h3>
                         <p class="card-sub-label">Daily water usage for layer buildings</p>
                         <div class="card-value-row">
@@ -469,6 +475,38 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                                     <tr><th>Building</th></tr>
                                 </thead>
                                 <tbody id="electric-info-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div id="water-info-modal" class="modal hidden">
+                    <div class="modal-content water-info-modal-content" style="max-width: 96vw; width: 96vw; max-height: 82vh; overflow: hidden; display: flex; flex-direction: column;">
+                        <div class="modal-header-row">
+                            <h3>Water Consumption for the Past 15 Days</h3>
+                            <button id="close-water-info-modal-btn" class="modal-close-btn" title="Close">&times;</button>
+                        </div>
+                        <div class="table-wrap" style="flex: 1; overflow: auto; padding-top: 10px;">
+                            <table class="data-table product-table" id="water-info-table">
+                                <thead>
+                                    <tr><th>Building</th></tr>
+                                </thead>
+                                <tbody id="water-info-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div id="production-info-modal" class="modal hidden">
+                    <div class="modal-content production-info-modal-content" style="max-width: 96vw; width: 96vw; max-height: 82vh; overflow: hidden; display: flex; flex-direction: column;">
+                        <div class="modal-header-row">
+                            <h3>Production Rate for the Past 15 Days</h3>
+                            <button id="close-production-info-modal-btn" class="modal-close-btn" title="Close">&times;</button>
+                        </div>
+                        <div class="table-wrap" style="flex: 1; overflow: auto; padding-top: 10px;">
+                            <table class="data-table product-table" id="production-info-table">
+                                <thead>
+                                    <tr><th>Building</th></tr>
+                                </thead>
+                                <tbody id="production-info-body"></tbody>
                             </table>
                         </div>
                     </div>
@@ -869,6 +907,8 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
             'mass-vaccination-modal',
             'mortality-info-modal',
             'electric-info-modal',
+            'water-info-modal',
+            'production-info-modal',
         ];
 
         function setModalVisibility(modalOrId, isOpen) {
@@ -994,6 +1034,12 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
         const closeElectricInfoModal = () => setModalVisibility(document.getElementById('electric-info-modal'), false);
         document.getElementById('close-electric-info-modal-btn').onclick = closeElectricInfoModal;
 
+        const closeWaterInfoModal = () => setModalVisibility(document.getElementById('water-info-modal'), false);
+        document.getElementById('close-water-info-modal-btn').onclick = closeWaterInfoModal;
+
+        const closeProductionInfoModal = () => setModalVisibility(document.getElementById('production-info-modal'), false);
+        document.getElementById('close-production-info-modal-btn').onclick = closeProductionInfoModal;
+
         const toMortalityTotal = (r) => ['morta_normal', 'morta_sipon', 'morta_prolapse', 'morta_others', 'morta_culled']
             .reduce((sum, key) => sum + (Number(r[key]) || 0), 0);
 
@@ -1019,9 +1065,13 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                     d.setDate(today.getDate() - i);
                     dates.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
                 }
+                const normalizeDate = (val) => {
+                    const dt = new Date(val);
+                    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+                };
                 const reportsByKey = {};
                 (reports || []).forEach(r => {
-                    const d = String(r.date).slice(0, 10);
+                    const d = normalizeDate(r.date);
                     const bid = String(r.building_id);
                     if (!reportsByKey[bid]) reportsByKey[bid] = {};
                     reportsByKey[bid][d] = toMortalityTotal(r);
@@ -1070,12 +1120,126 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                     d.setDate(today.getDate() - i);
                     dates.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
                 }
+                const normalizeDate = (val) => {
+                    const dt = new Date(val);
+                    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+                };
                 const reportsByKey = {};
                 (reports || []).forEach(r => {
-                    const d = String(r.date).slice(0, 10);
+                    const d = normalizeDate(r.date);
                     const bid = String(r.building_id);
                     if (!reportsByKey[bid]) reportsByKey[bid] = {};
                     reportsByKey[bid][d] = Number(r.actual_electric_consumption) || 0;
+                });
+                while (theadRow.children.length > 1) theadRow.removeChild(theadRow.lastChild);
+                dates.forEach(d => {
+                    const th = document.createElement('th');
+                    const dateObj = new Date(d + 'T00:00:00');
+                    th.textContent = dateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+                    theadRow.appendChild(th);
+                });
+                tableBody.innerHTML = buildings.map(b => {
+                    const bid = String(b.building_id || b.id);
+                    const name = b.building_name || bid;
+                    const cells = dates.map(d => {
+                        const v = reportsByKey[bid] && reportsByKey[bid][d] ? reportsByKey[bid][d] : 0;
+                        return `<td>${Number(v).toFixed(2)}</td>`;
+                    }).join('');
+                    return `<tr><td style="font-weight: 600;">${name}</td>${cells}</tr>`;
+                }).join('');
+            } catch (err) {
+                console.error('Failed to load electric info table', err);
+                tableBody.innerHTML = '<tr><td colspan="16" style="text-align:center; padding: 20px; color: #e74c3c;">Failed to load data</td></tr>';
+            }
+        };
+
+        const loadWaterInfoTable = async () => {
+            const tableBody = document.getElementById('water-info-body');
+            const theadRow = document.querySelector('#water-info-table thead tr');
+            if (!tableBody || !theadRow) return;
+            try {
+                const [buildingsRes, reportsRes] = await Promise.all([
+                    fetch('/api/layer-buildings-reports/buildings/active', { headers: getAuthHeaders() }),
+                    fetch('/api/layer-buildings-reports', { headers: getAuthHeaders() }),
+                ]);
+                const buildings = buildingsRes.ok ? await buildingsRes.json() : [];
+                const reports = reportsRes.ok ? await reportsRes.json() : [];
+                if (!Array.isArray(buildings) || buildings.length === 0) {
+                    tableBody.innerHTML = '<tr><td colspan="16" style="text-align:center; padding: 20px;">No active buildings</td></tr>';
+                    return;
+                }
+                const today = new Date();
+                const dates = [];
+                for (let i = 14; i >= 0; i--) {
+                    const d = new Date(today);
+                    d.setDate(today.getDate() - i);
+                    dates.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+                }
+                const normalizeDate = (val) => {
+                    const dt = new Date(val);
+                    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+                };
+                const reportsByKey = {};
+                (reports || []).forEach(r => {
+                    const d = normalizeDate(r.date);
+                    const bid = String(r.building_id);
+                    if (!reportsByKey[bid]) reportsByKey[bid] = {};
+                    reportsByKey[bid][d] = Number(r.actual_water_consumption) || 0;
+                });
+                while (theadRow.children.length > 1) theadRow.removeChild(theadRow.lastChild);
+                dates.forEach(d => {
+                    const th = document.createElement('th');
+                    const dateObj = new Date(d + 'T00:00:00');
+                    th.textContent = dateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+                    theadRow.appendChild(th);
+                });
+                tableBody.innerHTML = buildings.map(b => {
+                    const bid = String(b.building_id || b.id);
+                    const name = b.building_name || bid;
+                    const cells = dates.map(d => {
+                        const v = reportsByKey[bid] && reportsByKey[bid][d] ? reportsByKey[bid][d] : 0;
+                        return `<td>${Number(v).toFixed(2)}</td>`;
+                    }).join('');
+                    return `<tr><td style="font-weight: 600;">${name}</td>${cells}</tr>`;
+                }).join('');
+            } catch (err) {
+                console.error('Failed to load water info table', err);
+                tableBody.innerHTML = '<tr><td colspan="16" style="text-align:center; padding: 20px; color: #e74c3c;">Failed to load data</td></tr>';
+            }
+        };
+
+        const loadProductionInfoTable = async () => {
+            const tableBody = document.getElementById('production-info-body');
+            const theadRow = document.querySelector('#production-info-table thead tr');
+            if (!tableBody || !theadRow) return;
+            try {
+                const [buildingsRes, reportsRes] = await Promise.all([
+                    fetch('/api/layer-buildings-reports/buildings/active', { headers: getAuthHeaders() }),
+                    fetch('/api/layer-buildings-reports', { headers: getAuthHeaders() }),
+                ]);
+                const buildings = buildingsRes.ok ? await buildingsRes.json() : [];
+                const reports = reportsRes.ok ? await reportsRes.json() : [];
+                if (!Array.isArray(buildings) || buildings.length === 0) {
+                    tableBody.innerHTML = '<tr><td colspan="16" style="text-align:center; padding: 20px;">No active buildings</td></tr>';
+                    return;
+                }
+                const today = new Date();
+                const dates = [];
+                for (let i = 14; i >= 0; i--) {
+                    const d = new Date(today);
+                    d.setDate(today.getDate() - i);
+                    dates.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+                }
+                const normalizeDate = (val) => {
+                    const dt = new Date(val);
+                    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+                };
+                const reportsByKey = {};
+                (reports || []).forEach(r => {
+                    const d = normalizeDate(r.date);
+                    const bid = String(r.building_id);
+                    if (!reportsByKey[bid]) reportsByKey[bid] = {};
+                    reportsByKey[bid][d] = Number(r.production_reading) || 0;
                 });
                 while (theadRow.children.length > 1) theadRow.removeChild(theadRow.lastChild);
                 dates.forEach(d => {
@@ -1094,7 +1258,7 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                     return `<tr><td style="font-weight: 600;">${name}</td>${cells}</tr>`;
                 }).join('');
             } catch (err) {
-                console.error('Failed to load electric info table', err);
+                console.error('Failed to load production info table', err);
                 tableBody.innerHTML = '<tr><td colspan="16" style="text-align:center; padding: 20px; color: #e74c3c;">Failed to load data</td></tr>';
             }
         };
@@ -2275,6 +2439,10 @@ const feedTypes = [...new Set(feeds.map(f => f.category).filter(Boolean))].join(
         const mortalityModal = document.getElementById('mortality-info-modal');
         const electricIcon = document.getElementById('electric-info-icon');
         const electricModal = document.getElementById('electric-info-modal');
+        const waterIcon = document.getElementById('water-info-icon');
+        const waterModal = document.getElementById('water-info-modal');
+        const productionIcon = document.getElementById('production-info-icon');
+        const productionModal = document.getElementById('production-info-modal');
 
         let mortalityHideTimer = null;
         const clearMortalityHide = () => { if (mortalityHideTimer) { clearTimeout(mortalityHideTimer); mortalityHideTimer = null; } };
@@ -2312,6 +2480,44 @@ const feedTypes = [...new Set(feeds.map(f => f.category).filter(Boolean))].join(
             });
             electricModal.addEventListener('mouseenter', clearElectricHide);
             electricModal.addEventListener('mouseleave', () => closeElectricInfoModal());
+        }
+
+        let waterHideTimer = null;
+        const clearWaterHide = () => { if (waterHideTimer) { clearTimeout(waterHideTimer); waterHideTimer = null; } };
+        const openWaterInfoModal = () => {
+            clearWaterHide();
+            loadWaterInfoTable().catch(() => {});
+            document.body.appendChild(waterModal);
+            setModalVisibility(waterModal, true);
+        };
+        if (waterIcon && waterModal) {
+            waterIcon.addEventListener('click', (e) => { e.stopPropagation(); openWaterInfoModal(); });
+            waterIcon.addEventListener('mouseenter', openWaterInfoModal);
+            waterIcon.addEventListener('mouseleave', () => {
+                clearWaterHide();
+                waterHideTimer = setTimeout(() => closeWaterInfoModal(), 150);
+            });
+            waterModal.addEventListener('mouseenter', clearWaterHide);
+            waterModal.addEventListener('mouseleave', () => closeWaterInfoModal());
+        }
+
+        let productionHideTimer = null;
+        const clearProductionHide = () => { if (productionHideTimer) { clearTimeout(productionHideTimer); productionHideTimer = null; } };
+        const openProductionInfoModal = () => {
+            clearProductionHide();
+            loadProductionInfoTable().catch(() => {});
+            document.body.appendChild(productionModal);
+            setModalVisibility(productionModal, true);
+        };
+        if (productionIcon && productionModal) {
+            productionIcon.addEventListener('click', (e) => { e.stopPropagation(); openProductionInfoModal(); });
+            productionIcon.addEventListener('mouseenter', openProductionInfoModal);
+            productionIcon.addEventListener('mouseleave', () => {
+                clearProductionHide();
+                productionHideTimer = setTimeout(() => closeProductionInfoModal(), 150);
+            });
+            productionModal.addEventListener('mouseenter', clearProductionHide);
+            productionModal.addEventListener('mouseleave', () => closeProductionInfoModal());
         }
     }
 

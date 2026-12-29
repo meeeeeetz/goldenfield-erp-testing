@@ -2010,6 +2010,27 @@ async function saveAllEmployeeRequests() {
                 return;
             }
             
+            // Include values typed directly in the blank row (without clicking Add)
+            const newRow = branchShiftsTableBody?.querySelector('tr[data-new="true"]');
+            if (newRow) {
+                const nName = newRow.querySelector('.shift-name-input')?.value?.trim();
+                const nStart = newRow.querySelector('.shift-time-start-input')?.value;
+                const nEnd = newRow.querySelector('.shift-time-end-input')?.value;
+                if (nName || nStart || nEnd) {
+                    if (!nName || !nStart || !nEnd) {
+                        alert('Please fill in all fields for the new shift row');
+                        return;
+                    }
+                    branchShiftsData.push({
+                        id: null,
+                        branch_code: branchShiftsSelectedBranchCode,
+                        shift_name: nName,
+                        time_start: nStart,
+                        time_end: nEnd
+                    });
+                }
+            }
+            
             // Validate all shifts have required fields
             for (const shift of branchShiftsData) {
                 if (!shift.shift_name || !shift.time_start || !shift.time_end) {
@@ -2039,6 +2060,10 @@ async function saveAllEmployeeRequests() {
                 
                 alert('Branch shifts saved successfully!');
                 closeBranchShiftsModal();
+                // Refresh Drag & Drop Scheduler grid if visible
+                if (schedulerSection && !schedulerSection.classList.contains('hidden') && currentDateRange) {
+                    await loadScheduler();
+                }
             } catch (err) {
                 alert('Error: ' + err.message);
             }
@@ -2191,20 +2216,6 @@ async function loadScheduler() {
                 });
             });
 
-            // Build duty counts map from template if available, otherwise from DB
-            employeeDutyCounts = {};
-            if (template?.pax_requirements) {
-                // Calculate from template's generated assignments
-                // For now, use DB duty counts
-                dutyCounts.forEach(d => {
-                    employeeDutyCounts[d.employee_id] = d.duty_count;
-                });
-            } else {
-                dutyCounts.forEach(d => {
-                    employeeDutyCounts[d.employee_id] = d.duty_count;
-                });
-            }
-
             // Build schedule assignments map
             scheduleAssignments = {};
             savedSchedule.forEach(item => {
@@ -2220,8 +2231,18 @@ async function loadScheduler() {
                 });
             });
 
+            // Build duty counts map from current grid assignments (start at 0)
+            employeeDutyCounts = {};
+            Object.values(scheduleAssignments).forEach(assignments => {
+                assignments.forEach(a => {
+                    employeeDutyCounts[a.employee_id] = (employeeDutyCounts[a.employee_id] || 0) + 1;
+                });
+            });
+
             // Generate date array
             currentDateRange.dates = generateDateArray(dateStart, dateEnd);
+
+            // Build branch map for grouping employees
 
             // Build branch map for grouping employees
             branchMap = {};
@@ -2492,7 +2513,7 @@ function filterRoster(query) {
                     // Render all assigned employees (up to 4)
                     assigned.forEach(emp => {
                         html += `
-                            <div class="employee-block" data-emp-id="${emp.employee_id}">
+                            <div class="employee-block" data-key="${key}" data-emp-id="${emp.employee_id}">
                                 ${emp.employee_name}
                                 <button class="remove-btn" data-key="${key}" data-emp-id="${emp.employee_id}">×</button>
                             </div>
@@ -2627,6 +2648,26 @@ const emp = JSON.parse(e.dataTransfer.getData('text/plain'));
                 }
             });
         });
+
+        // Click employee name/block to remove
+        schedulerGrid.querySelectorAll('.employee-block').forEach(block => {
+            block.addEventListener('click', (e) => {
+                if (e.target.classList.contains('remove-btn')) return;
+                const key = block.dataset.key;
+                const empId = parseInt(block.dataset.empId);
+                const assignments = scheduleAssignments[key];
+                if (assignments && Array.isArray(assignments)) {
+                    const idx = assignments.findIndex(a => a.employee_id === empId);
+                    if (idx !== -1) {
+                        assignments.splice(idx, 1);
+                        employeeDutyCounts[empId] = Math.max(0, (employeeDutyCounts[empId] || 1) - 1);
+                        if (assignments.length === 0) delete scheduleAssignments[key];
+                        renderRoster();
+                        renderGrid();
+                    }
+                }
+            });
+        });
     }
 
     async function saveScheduler() {
@@ -2723,6 +2764,7 @@ if (scheduleData.length === 0) {
                 });
             }
             
+            await loadScheduler();
             schedulerStatus.textContent = `Saved ${scheduleData.length} assignments`;
             alert('Schedule saved successfully!');
         } catch (err) {

@@ -8,7 +8,7 @@ class MetzelerPaidDuesController {
             SELECT 
                 mpd.id,
                 mpd.paid_dues_id,
-                mpd.payment_date,
+                TO_CHAR(mpd.payment_date, 'YYYY-MM-DD') AS payment_date,
                 mpd.amount,
                 mpd.bank_source,
                 mpd.created_by,
@@ -26,7 +26,7 @@ class MetzelerPaidDuesController {
             SELECT 
                 mpd.id,
                 mpd.paid_dues_id,
-                mpd.payment_date,
+                TO_CHAR(mpd.payment_date, 'YYYY-MM-DD') AS payment_date,
                 mpd.amount,
                 mpd.bank_source,
                 mpd.created_by,

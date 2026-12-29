@@ -191,7 +191,7 @@ ModuleComponents['metz-monthly-dues'] = (container) => {
     `;
 
     const branchCategories = [];
-    let paidDuesMap = {};
+    let paidDuesMap = new Map();
 
     function refreshBranchCategoryOptions() {
         ['add-dues-branch', 'edit-dues-branch'].forEach((id) => {
@@ -365,14 +365,22 @@ ModuleComponents['metz-monthly-dues'] = (container) => {
         return info;
     }
 
-    function getPaidCellText(payment) {
+    function getPaidCellText(payment, compact) {
+        const dateStr = String(payment.payment_date).split('T')[0];
         const amount = formatAmount(payment.amount);
-        return escapeHtml(payment.payment_date) + ' / ' + amount + ' / ' + escapeHtml(payment.bank_source || '');
+        if (compact) {
+            const parts = dateStr.split('-');
+            const date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
+                .toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            return escapeHtml(date + ' · ' + amount);
+        }
+        return escapeHtml(dateStr) + ' / ' + amount + ' / ' + escapeHtml(payment.bank_source || '');
     }
 
     function findMonthColumnIndex(monthInfo, paymentDate) {
         if (!paymentDate) return -1;
-        const parts = String(paymentDate).split('-');
+        const dateStr = String(paymentDate).split('T')[0];
+        const parts = dateStr.split('-');
         if (parts.length < 2) return -1;
         const payYear = parseInt(parts[0], 10);
         const payMonth = parseInt(parts[1], 10);
@@ -410,15 +418,28 @@ ModuleComponents['metz-monthly-dues'] = (container) => {
                 const items = grouped.get(category);
                 html += '<tr><td colspan="' + (1 + monthInfo.length) + '" style="background: #f3eee4; font-weight: 700;">' + escapeHtml(category) + '</td></tr>';
                 items.forEach((item) => {
-                    const payment = paidDuesMap[item.id];
-                    const colIndex = payment ? findMonthColumnIndex(monthInfo, payment.payment_date) : -1;
+                    const payments = paidDuesMap.get(String(item.id)) || [];
+                    const cells = new Array(monthInfo.length).fill(null);
+                    const titles = new Array(monthInfo.length).fill('');
+                    payments.forEach((payment) => {
+                        const colIndex = findMonthColumnIndex(monthInfo, payment.payment_date);
+                        if (colIndex === -1) return;
+                        if (!cells[colIndex]) cells[colIndex] = [];
+                        cells[colIndex].push(payment);
+                        const detail = payment.payment_date + ' | P ' + payment.amount + ' | ' + (payment.bank_source || '');
+                        titles[colIndex] = titles[colIndex] ? titles[colIndex] + '\n' + detail : detail;
+                    });
                     html += '<tr><td style="padding-left: 32px;">' + escapeHtml(item.item) + '</td>';
                     for (let i = 0; i < monthInfo.length; i += 1) {
-                        if (colIndex === i && payment) {
-                            html += '<td style="text-align: center; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="' + escapeHtml(payment.payment_date + ' | P ' + payment.amount + ' | ' + (payment.bank_source || '')) + '">' + getPaidCellText(payment) + '</td>';
-                        } else {
+                        if (!cells[i]) {
                             html += '<td></td>';
+                            continue;
                         }
+                        cells[i].sort((a, b) => String(a.payment_date).localeCompare(String(b.payment_date)));
+                        const text = cells[i].length === 1
+                            ? getPaidCellText(cells[i][0])
+                            : cells[i].map((p) => getPaidCellText(p, true)).join('<br>');
+                        html += '<td style="text-align: center; font-size: 11px;" title="' + escapeHtml(titles[i]) + '">' + text + '</td>';
                     }
                     html += '</tr>';
                 });
@@ -440,7 +461,7 @@ ModuleComponents['metz-monthly-dues'] = (container) => {
                 throw new Error(err.error || 'Failed to load dues');
             }
             const rows = await res.json();
-            paidDuesMap = {};
+            paidDuesMap.clear();
             try {
                 const paidRes = await fetch('/api/metzeler/paid-dues', {
                     headers: token ? { Authorization: `Bearer ${token}` } : {}
@@ -449,14 +470,19 @@ ModuleComponents['metz-monthly-dues'] = (container) => {
                     const paidDues = await paidRes.json();
                     for (const pd of paidDues) {
                         for (const it of (pd.items || [])) {
-                            paidDuesMap[it.dues_id] = {
+                            const duesId = String(it.dues_id);
+                            if (!paidDuesMap.has(duesId)) paidDuesMap.set(duesId, []);
+                            paidDuesMap.get(duesId).push({
                                 paid_dues_id: pd.paid_dues_id,
                                 payment_date: pd.payment_date,
                                 amount: pd.amount,
                                 bank_source: pd.bank_source
-                            };
+                            });
                         }
                     }
+                    paidDuesMap.forEach((payments) => {
+                        payments.sort((a, b) => String(a.payment_date).localeCompare(String(b.payment_date)));
+                    });
                 }
             } catch (e) {
                 console.error('Failed to load paid dues:', e);
@@ -596,10 +622,25 @@ ModuleComponents['metz-monthly-dues'] = (container) => {
     const payDuesList = document.getElementById('pay-dues-search-list');
     let paySearchTimeout;
 
-    document.getElementById('pay-dues-btn').addEventListener('click', () => {
+    async function fetchNextPaidDuesId() {
+        try {
+            const token = getToken();
+            const res = await fetch('/api/metzeler/paid-dues/next-id', {
+                headers: token ? { Authorization: `Bearer ${token}` } : {}
+            });
+            if (!res.ok) throw new Error('Failed to load next paid dues ID');
+            const data = await res.json();
+            return data.paid_dues_id || 'PaDuID-1';
+        } catch (err) {
+            console.error('Failed to fetch next paid dues ID:', err);
+            return 'PaDuID-1';
+        }
+    }
+
+    document.getElementById('pay-dues-btn').addEventListener('click', async () => {
         payDuesSelection.length = 0;
         renderPayDuesTable();
-        document.getElementById('pay-dues-id').value = 'PaDuID-1';
+        document.getElementById('pay-dues-id').value = await fetchNextPaidDuesId();
         document.getElementById('pay-dues-date').value = '';
         document.getElementById('pay-dues-amount').value = '';
         document.getElementById('pay-dues-bank').value = '';
@@ -712,7 +753,29 @@ ModuleComponents['metz-monthly-dues'] = (container) => {
         input.value = 'P ' + intPart + decPart;
     });
 
+    async function fetchPaidDuesList() {
+        const token = getToken();
+        const res = await fetch('/api/metzeler/paid-dues', {
+            headers: token ? { Authorization: `Bearer ${token}` } : {}
+        });
+        if (!res.ok) throw new Error('Failed to check existing payments');
+        return res.json();
+    }
+
+    function getPaymentsForMonth(paidDues, dateStr, duesIds) {
+        const dateParts = String(dateStr).split('-').map(Number);
+        const selectedIds = new Set(duesIds.map((id) => String(id)));
+        return paidDues.filter((pd) => {
+            const pdParts = String(pd.payment_date).split('T')[0].split('-').map(Number);
+            if (pdParts[0] !== dateParts[0] || pdParts[1] !== dateParts[1]) return false;
+            return (pd.items || []).some((it) => selectedIds.has(String(it.dues_id)));
+        });
+    }
+
+    let isSavingPayDues = false;
+
     document.getElementById('pay-dues-save-btn').addEventListener('click', async () => {
+        if (isSavingPayDues) return;
         if (payDuesSelection.length === 0) {
             alert('Please select at least one dues to pay');
             return;
@@ -729,7 +792,30 @@ ModuleComponents['metz-monthly-dues'] = (container) => {
             alert('Please enter a valid amount');
             return;
         }
+
+        const saveBtn = document.getElementById('pay-dues-save-btn');
+        isSavingPayDues = true;
+        saveBtn.disabled = true;
         try {
+            const selectedDuesIds = payDuesSelection.map((d) => d.id);
+            const existingPayments = getPaymentsForMonth(await fetchPaidDuesList(), date, selectedDuesIds);
+            if (existingPayments.length > 0) {
+                const monthLabel = new Date(date + 'T00:00:00').toLocaleString('en-US', { month: 'long', year: 'numeric' });
+                const details = existingPayments.map((pd) => {
+                    const matchedIds = (pd.items || [])
+                        .filter((it) => selectedDuesIds.some((id) => String(id) === String(it.dues_id)))
+                        .map((it) => 'DuID-' + it.dues_id)
+                        .join(', ');
+                    return '\u2022 ' + (matchedIds || pd.paid_dues_id) + ' \u2014 ' + pd.paid_dues_id + ' \u2014 ' + formatAmount(pd.amount) + ' \u2014 ' + String(pd.payment_date).split('T')[0] +
+                        (pd.bank_source ? ' \u2014 ' + pd.bank_source : '');
+                }).join('\n');
+                const proceed = confirm(
+                    'There is already a payment recorded for ' + monthLabel + ' for the selected dues:\n\n' + details +
+                    '\n\nDo you still want to save this payment?'
+                );
+                if (!proceed) return;
+            }
+
             const token = getToken();
             const res = await fetch('/api/metzeler/paid-dues', {
                 method: 'POST',
@@ -754,6 +840,9 @@ ModuleComponents['metz-monthly-dues'] = (container) => {
             alert('Payment saved successfully!');
         } catch (err) {
             alert('Error: ' + err.message);
+        } finally {
+            isSavingPayDues = false;
+            saveBtn.disabled = false;
         }
     });
 
