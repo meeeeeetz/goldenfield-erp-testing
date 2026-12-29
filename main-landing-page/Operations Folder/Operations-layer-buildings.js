@@ -1083,15 +1083,18 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                     th.textContent = dateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
                     theadRow.appendChild(th);
                 });
-                tableBody.innerHTML = buildings.map(b => {
+                const totals = dates.map(() => 0);
+                const rows = buildings.map(b => {
                     const bid = String(b.building_id || b.id);
                     const name = b.building_name || bid;
-                    const cells = dates.map(d => {
+                    const cells = dates.map((d, i) => {
                         const v = reportsByKey[bid] && reportsByKey[bid][d] ? reportsByKey[bid][d] : 0;
+                        totals[i] += v;
                         return `<td>${v}</td>`;
                     }).join('');
                     return `<tr><td style="font-weight: 600;">${name}</td>${cells}</tr>`;
                 }).join('');
+                tableBody.innerHTML = rows + `<tfoot><tr class="info-totals-row"><td style="font-weight: 700;">Total</td>${totals.map(t => `<td>${t}</td>`).join('')}</tr></tfoot>`;
             } catch (err) {
                 console.error('Failed to load mortality info table', err);
                 tableBody.innerHTML = '<tr><td colspan="16" style="text-align:center; padding: 20px; color: #e74c3c;">Failed to load data</td></tr>';
@@ -1138,15 +1141,18 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                     th.textContent = dateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
                     theadRow.appendChild(th);
                 });
-                tableBody.innerHTML = buildings.map(b => {
+                const totals = dates.map(() => 0);
+                const rows = buildings.map(b => {
                     const bid = String(b.building_id || b.id);
                     const name = b.building_name || bid;
-                    const cells = dates.map(d => {
+                    const cells = dates.map((d, i) => {
                         const v = reportsByKey[bid] && reportsByKey[bid][d] ? reportsByKey[bid][d] : 0;
+                        totals[i] += v;
                         return `<td>${Number(v).toFixed(2)}</td>`;
                     }).join('');
                     return `<tr><td style="font-weight: 600;">${name}</td>${cells}</tr>`;
                 }).join('');
+                tableBody.innerHTML = rows + `<tfoot><tr class="info-totals-row"><td style="font-weight: 700;">Total</td>${totals.map(t => `<td>${Number(t).toFixed(2)}</td>`).join('')}</tr></tfoot>`;
             } catch (err) {
                 console.error('Failed to load electric info table', err);
                 tableBody.innerHTML = '<tr><td colspan="16" style="text-align:center; padding: 20px; color: #e74c3c;">Failed to load data</td></tr>';
@@ -1193,15 +1199,18 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                     th.textContent = dateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
                     theadRow.appendChild(th);
                 });
-                tableBody.innerHTML = buildings.map(b => {
+                const totals = dates.map(() => 0);
+                const rows = buildings.map(b => {
                     const bid = String(b.building_id || b.id);
                     const name = b.building_name || bid;
-                    const cells = dates.map(d => {
+                    const cells = dates.map((d, i) => {
                         const v = reportsByKey[bid] && reportsByKey[bid][d] ? reportsByKey[bid][d] : 0;
+                        totals[i] += v;
                         return `<td>${Number(v).toFixed(2)}</td>`;
                     }).join('');
                     return `<tr><td style="font-weight: 600;">${name}</td>${cells}</tr>`;
                 }).join('');
+                tableBody.innerHTML = rows + `<tfoot><tr class="info-totals-row"><td style="font-weight: 700;">Total</td>${totals.map(t => `<td>${Number(t).toFixed(2)}</td>`).join('')}</tr></tfoot>`;
             } catch (err) {
                 console.error('Failed to load water info table', err);
                 tableBody.innerHTML = '<tr><td colspan="16" style="text-align:center; padding: 20px; color: #e74c3c;">Failed to load data</td></tr>';
@@ -1248,15 +1257,18 @@ ModuleComponents['operations-layer-buildings'] = (container) => {
                     th.textContent = dateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
                     theadRow.appendChild(th);
                 });
-                tableBody.innerHTML = buildings.map(b => {
+                const totals = dates.map(() => 0);
+                const rows = buildings.map(b => {
                     const bid = String(b.building_id || b.id);
                     const name = b.building_name || bid;
-                    const cells = dates.map(d => {
+                    const cells = dates.map((d, i) => {
                         const v = reportsByKey[bid] && reportsByKey[bid][d] ? reportsByKey[bid][d] : 0;
+                        totals[i] += v;
                         return `<td>${v}</td>`;
                     }).join('');
                     return `<tr><td style="font-weight: 600;">${name}</td>${cells}</tr>`;
                 }).join('');
+                tableBody.innerHTML = rows + `<tfoot><tr class="info-totals-row"><td style="font-weight: 700;">Total</td>${totals.map(t => `<td>${t}</td>`).join('')}</tr></tfoot>`;
             } catch (err) {
                 console.error('Failed to load production info table', err);
                 tableBody.innerHTML = '<tr><td colspan="16" style="text-align:center; padding: 20px; color: #e74c3c;">Failed to load data</td></tr>';
@@ -2443,6 +2455,17 @@ const feedTypes = [...new Set(feeds.map(f => f.category).filter(Boolean))].join(
         const waterModal = document.getElementById('water-info-modal');
         const productionIcon = document.getElementById('production-info-icon');
         const productionModal = document.getElementById('production-info-modal');
+
+        const attachOutsideClose = (modal, closeFn) => {
+            if (!modal) return;
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) closeFn();
+            });
+        };
+        attachOutsideClose(mortalityModal, closeMortalityInfoModal);
+        attachOutsideClose(electricModal, closeElectricInfoModal);
+        attachOutsideClose(waterModal, closeWaterInfoModal);
+        attachOutsideClose(productionModal, closeProductionInfoModal);
 
         let mortalityHideTimer = null;
         const clearMortalityHide = () => { if (mortalityHideTimer) { clearTimeout(mortalityHideTimer); mortalityHideTimer = null; } };

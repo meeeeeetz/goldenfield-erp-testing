@@ -546,6 +546,15 @@ body {
     margin: 8px 0 0;
 }
 
+.info-totals-row {
+    border-top: 2px double #1a1f2e !important;
+}
+
+.info-totals-row td {
+    background: #f2ede1;
+    font-weight: 700;
+}
+
 .tracking-card .card-value {
     font-size: 1.6rem;
     font-weight: 700;
