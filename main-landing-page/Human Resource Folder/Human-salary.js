@@ -1513,7 +1513,7 @@ function initializeModule(contentArea) {
                         <td>${fmt(p.starting_losses_damages)}</td>
                         <td>${fmt(p.ending_losses_damages)}</td>
                         <td style="text-align: center;"><a href="/api/payroll/${encodeURIComponent(p.payroll_id)}/pdf-file" target="_blank" title="Open PDF" style="font-size: 20px; color: #dc3545; text-decoration: none;">📄</a></td>
-                        <td style="text-align: center;"><button class="btn-danger" data-payroll-id="${p.payroll_id}" style="padding: 4px 8px; font-size: 12px; cursor: pointer;">Delete</button></td>
+                        <td style="text-align: center;"><button class="btn-danger delete-overview-payroll-btn" data-payroll-id="${p.payroll_id}" style="padding: 4px 8px; font-size: 12px; cursor: pointer;">Delete</button></td>
                     </tr>
                 `;
             }).join('');
@@ -2807,6 +2807,28 @@ function initializeModule(contentArea) {
     loadMonthlySalaryComparison();
     loadSalaryByDepartment();
     loadSalaryHistoryChart();
+
+    document.addEventListener('click', (e) => {
+        const btn = e.target.closest('.delete-overview-payroll-btn');
+        if (!btn) return;
+        const payrollId = btn.getAttribute('data-payroll-id');
+        if (!payrollId) return;
+        if (!confirm('Are you sure you want to delete this payroll?')) return;
+        btn.disabled = true;
+        (async () => {
+            try {
+                const res = await fetch(`/api/payroll/${encodeURIComponent(payrollId)}`, { method: 'DELETE' });
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err.error || 'Failed to delete payroll');
+                }
+                alert('Payroll deleted successfully.');
+                loadPendingPayrolls();
+            } catch (err) {
+                alert(err.message || 'Failed to delete payroll');
+            }
+        })();
+    });
 
     document.addEventListener('click', (e) => {
         const btn = e.target.closest('.view-payslip-btn');

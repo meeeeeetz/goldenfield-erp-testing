@@ -112,6 +112,8 @@ class TurksScheduleTemplateController {
 
         let unfillableCount = 0;
 
+        const shiftRoundRobin = {};
+
         for (const date of dates) {
             const dateStr = this.formatDate(date);
             
@@ -120,34 +122,90 @@ class TurksScheduleTemplateController {
                 const required = paxMap[branch.branch_code]?.[dateStr] || 0;
                 let assigned = 0;
 
-                for (const shift of shifts) {
-                    const need = Math.min(required - assigned, 4); // Max 4 per shift
-                    if (need <= 0) break;
+                const isClosing = (s) => /closing/i.test(s.shift_name || '');
+                const closingShift = shifts.find(isClosing);
+                const otherShifts = shifts.filter(s => !isClosing(s));
 
-                    // Find eligible employees
-                    const candidates = employees
-                        .filter(e => !offMap[e.id]?.has(dateStr))
-                        .filter(e => !employeeDateAssignments[e.id]?.has(dateStr))
-                        .sort((a, b) => (employeeDutyCount[a.id] || 0) - (employeeDutyCount[b.id] || 0));
+                const assignRoundRobin = (shift, need) => {
+                    if (need <= 0) return 0;
+                    const cellKey = `${dateStr}|${branch.branch_code}|${shift.shift_name}`;
+                    if (!assignments[cellKey]) assignments[cellKey] = [];
 
-                    for (const emp of candidates.slice(0, need)) {
-                        const key = `${dateStr}|${branch.branch_code}|${shift.shift_name}`;
-                        if (!assignments[key]) assignments[key] = [];
-                        assignments[key].push({
-                            employee_id: emp.id,
-                            employee_code: emp.employee_code,
-                            employee_name: emp.employee_name,
-                            department: emp.employee_department
-                        });
-                        employeeDutyCount[emp.id] = (employeeDutyCount[emp.id] || 0) + 1;
-                        if (!employeeDateAssignments[emp.id]) employeeDateAssignments[emp.id] = new Set();
-                        employeeDateAssignments[emp.id].add(dateStr);
-                        assigned++;
+                    const rrKey = `${branch.branch_code}|${shift.shift_name}`;
+                    if (!shiftRoundRobin[rrKey]) {
+                        shiftRoundRobin[rrKey] = {
+                            ordered: employees
+                                .filter(e => e.employee_department === branch.branch_code)
+                                .sort((a, b) => Number(a.id) - Number(b.id)),
+                            pointer: 0
+                        };
+                    }
+                    const state = shiftRoundRobin[rrKey];
+                    const ordered = state.ordered;
+                    if (ordered.length === 0) return 0;
+
+                    let index = state.pointer;
+                    let placed = 0;
+                    let guard = 0;
+                    const maxGuard = ordered.length * 2 + 10;
+
+                    while (placed < need && guard < maxGuard) {
+                        const emp = ordered[index % ordered.length];
+                        const eligible = !offMap[emp.id]?.has(dateStr) &&
+                            !employeeDateAssignments[emp.id]?.has(dateStr);
+                        if (eligible) {
+                            assignments[cellKey].push({
+                                employee_id: emp.id,
+                                employee_code: emp.employee_code,
+                                employee_name: emp.employee_name,
+                                department: emp.employee_department
+                            });
+                            employeeDutyCount[emp.id] = (employeeDutyCount[emp.id] || 0) + 1;
+                            if (!employeeDateAssignments[emp.id]) employeeDateAssignments[emp.id] = new Set();
+                            employeeDateAssignments[emp.id].add(dateStr);
+                            placed++;
+                            assigned++;
+                            index++;
+                        } else {
+                            index++;
+                        }
+                        guard++;
                     }
 
-                    if (assigned < required && shifts.indexOf(shift) === shifts.length - 1) {
-                        unfillableCount += required - assigned;
+                    state.pointer = index % ordered.length;
+                    return placed;
+                };
+
+                // Phase 1: one employee per shift (non-closing, or all shifts if no closing)
+                const primaryShifts = closingShift ? otherShifts : shifts;
+                for (const shift of primaryShifts) {
+                    if (assigned >= required) break;
+                    assignRoundRobin(shift, Math.min(required - assigned, 1));
+                }
+
+                // Phase 2: Closing Shift priority — put remaining employees in closing shift
+                if (closingShift && assigned < required) {
+                    assignRoundRobin(closingShift, required - assigned);
+                }
+
+                if (!closingShift && assigned < required) {
+                    let guard = 0;
+                    while (assigned < required && guard < shifts.length * 20) {
+                        let progress = false;
+                        for (const shift of shifts) {
+                            if (assigned >= required) break;
+                            const before = assigned;
+                            assignRoundRobin(shift, 1);
+                            if (assigned > before) progress = true;
+                            if (assigned >= required) break;
+                        }
+                        if (!progress) break;
+                        guard++;
                     }
+                }
+
+                if (assigned < required) {
+                    unfillableCount += required - assigned;
                 }
             }
         }

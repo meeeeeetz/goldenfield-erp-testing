@@ -121,7 +121,8 @@ router.get('/stats/total-count', async (req, res) => {
 
 router.get('/summary', async (req, res) => {
     try {
-        const summaries = await controller.getAllEmployeeSummaries();
+        const status = req.query.status;
+        const summaries = await controller.getAllEmployeeSummaries(status);
         res.json(summaries);
     } catch (error) {
         res.status(500).json({ error: error.message });

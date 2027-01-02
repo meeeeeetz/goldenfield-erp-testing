@@ -469,7 +469,9 @@ ModuleComponents['metz-schedule-maker'] = (container) => {
 function initializeModule(contentArea) {
     const currentTab = window.__currentTabId || 'metz-schedule-maker';
     const render = ModuleComponents[currentTab] || ModuleComponents['metz-schedule-maker'];
-    render(contentArea);
+    if (typeof render === 'function') {
+      render(contentArea);
+    }
 
     // Scheduler variables (must be declared before initScheduler call)
     let schedulerDateStart = null;
@@ -483,8 +485,10 @@ function initializeModule(contentArea) {
     let schedulerGrid = null;
     let schedulerSection = null;
 
-let allEmployees = [];
+    let allEmployees = [];
+    let latestBranches = [];
     let branchShiftsCache = {};
+    let warnings = [];
     let scheduleAssignments = {}; // Key: `${date}|${branch_code}|${shift_name}` -> array of employee objects (max 4)
     let employeeDutyCounts = {};
     let currentDateRange = null;
@@ -501,7 +505,9 @@ let allEmployees = [];
             const res = await fetch('/api/metzeler/turks/branches', {
                 headers: token ? { 'Authorization': `Bearer ${token}` } : {}
             });
-            if (!res.ok) throw new Error('Failed to load branches');
+            if (!res.ok) {
+                throw new Error('Failed to load branches');
+            }
             const branches = await res.json();
             const activeBranches = branches.filter(b => b.status === 'Active');
             
@@ -512,8 +518,12 @@ let allEmployees = [];
                 `<option value="${b.branch_code}">${b.branch_name}</option>`
             ).join('');
             
-            if (createDept) createDept.innerHTML = '<option value="">Select Department</option>' + options;
-            if (manageDept) manageDept.innerHTML = '<option value="">Select Department</option>' + options;
+            if (createDept) {
+                createDept.innerHTML = '<option value="">Select Department</option>' + options;
+            }
+            if (manageDept) {
+                manageDept.innerHTML = '<option value="">Select Department</option>' + options;
+            }
         } catch (err) {
             console.error('Failed to load branches:', err);
         }
@@ -816,10 +826,10 @@ let allEmployees = [];
                 document.getElementById('manage-turks-branch-code').dataset.id = item.dataset.id;
                 document.getElementById('manage-turks-branch-name').value = item.dataset.name;
                 document.getElementById('manage-turks-branch-location').value = item.dataset.location;
-                document.getElementById('manage-turks-branch-status').value = item.dataset.status;
-                container.style.display = 'none';
-                manageSearchInput.value = '';
-            };
+                        document.getElementById('manage-turks-branch-status').value = item.dataset.status;
+                        container.style.display = 'none';
+                        document.getElementById('manage-turks-branch-search').value = '';
+                    };
         });
     }
 
@@ -856,14 +866,13 @@ let allEmployees = [];
                         ...(token ? { 'Authorization': `Bearer ${token}` } : {})
                     },
                     body: JSON.stringify({ employee_code, employee_name, employee_department })
-                });
+});
 
                 if (!res.ok) {
                     const err = await res.json();
                     throw new Error(err.error || 'Failed to create employee');
                 }
-
-const employee = await res.json();
+                const employee = await res.json();
                 alert('Employee created successfully!');
                 empModal.classList.add('hidden');
                 // Reset form
@@ -905,14 +914,15 @@ const employee = await res.json();
                         ...(token ? { 'Authorization': `Bearer ${token}` } : {})
                     },
                     body: JSON.stringify({ employee_name, employee_department, status })
-                });
+});
 
                 if (!res.ok) {
                     const err = await res.json();
                     throw new Error(err.error || 'Failed to update employee');
                 }
 
-const employee = await res.json();
+                const employee = await res.json();
+
                 alert('Employee updated successfully!');
                 // Refresh employee list
                 loadTurksEmployees();
@@ -1158,9 +1168,7 @@ const employee = await res.json();
                     staffDayMap[item.branch_code][item.day_of_week] = item.pax;
                 });
             }
-            
-            if (!scheduleDetailTableBody) return;
-            
+
             // Update table header with branch columns
             const table = scheduleDetailTableBody.closest('table');
             if (table) {
@@ -1187,7 +1195,7 @@ const employee = await res.json();
             while (current <= end) {
                 const dayOfWeek = dayNames[current.getDay()];
                 const dayStr = `${monthNames[current.getMonth()]} ${current.getDate()}`;
-                const dateKey = current.toISOString().split('T')[0];
+                const dateKey = `${current.getFullYear()}-${String(current.getMonth() + 1).padStart(2, '0')}-${String(current.getDate()).padStart(2, '0')}`;
                 
                 const branchCells = activeBranches.map(branch => {
                     const savedPax = staffDayMap[branch.branch_code]?.[dayOfWeek] || '';
@@ -1516,13 +1524,33 @@ const employee = await res.json();
     }
 
 async function saveAllEmployeeRequests() {
-        // Allow proceeding even with zero requests - just open scheduler with schedule data
+        const btn = document.getElementById('employee-request-save-btn');
+        const originalText = btn ? btn.innerHTML : '';
+        if (btn) { btn.disabled = true; btn.innerHTML = '<span style="display:inline-block;width:14px;height:14px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle;margin-right:6px;"></span>Saving...'; }
         const scheduleData = window.tempScheduleData || [];
         if (scheduleData.length === 0) {
             alert('No schedule data found');
+            if (btn) { btn.disabled = false; btn.innerHTML = originalText; }
             return;
         }
         
+        const pendingName = employeeRequestEmployeeInput?.value?.trim();
+        if (selectedEmployee && pendingName && pendingName.toLowerCase() === selectedEmployee.name.toLowerCase() && employeeRequestDateInput?.value) {
+            const pendingRequest = {
+                employee_id: selectedEmployee.id,
+                employee_code: selectedEmployee.code,
+                employee_name: selectedEmployee.name,
+                department: selectedEmployee.department,
+                departmentName: selectedEmployee.departmentName,
+                request_date: employeeRequestDateInput.value
+            };
+            const alreadyAdded = employeeRequestsList.some(r =>
+                String(r.employee_id) === String(pendingRequest.employee_id) &&
+                r.request_date === pendingRequest.request_date
+            );
+            if (!alreadyAdded) employeeRequestsList.push(pendingRequest);
+        }
+
         // If there are employee requests, save them to backend
         if (employeeRequestsList.length > 0) {
             // For each employee request, create entries for all schedule items
@@ -1557,6 +1585,7 @@ async function saveAllEmployeeRequests() {
                 }
             } catch (err) {
                 alert('Error saving requests: ' + err.message);
+                if (btn) { btn.disabled = false; btn.innerHTML = originalText; }
                 return;
             }
         }
@@ -1631,6 +1660,8 @@ async function saveAllEmployeeRequests() {
             }
         } catch (err) {
             alert('Error: ' + err.message);
+        } finally {
+            if (btn) { btn.disabled = false; btn.innerHTML = originalText; }
         }
     }
 
@@ -1677,7 +1708,9 @@ async function saveAllEmployeeRequests() {
             const res = await fetch('/api/metzeler/turks/branches', {
                 headers: token ? { 'Authorization': `Bearer ${token}` } : {}
             });
-            if (!res.ok) throw new Error('Failed to load branches');
+            if (!res.ok) {
+                throw new Error('Failed to load branches');
+            }
             const branches = await res.json();
             const activeBranches = branches.filter(b => b.status === 'Active');
             
@@ -2183,20 +2216,9 @@ async function loadScheduler() {
             const savedSchedule = await scheduleRes.json();
             const dutyCounts = await dutyCountsRes.json();
 
-            // Build branch shifts cache - use template snapshot if available, otherwise current shifts
+            // Build branch shifts cache - prefer current branch shifts so newly added shifts show
             branchShiftsCache = {};
-            const shiftsSource = template?.branch_shifts_snapshot || {};
-            Object.keys(shiftsSource).forEach(branchCode => {
-                branchShiftsCache[branchCode] = shiftsSource[branchCode].map(s => ({
-                    shift_name: s.shift_name,
-                    time_start: s.time_start,
-                    time_end: s.time_end,
-                    sort_order: s.sort_order
-                }));
-            });
-            
-            // If no template, fall back to current shifts
-            if (Object.keys(branchShiftsCache).length === 0) {
+            if (allShifts && allShifts.length > 0) {
                 allShifts.forEach(s => {
                     if (!branchShiftsCache[s.branch_code]) branchShiftsCache[s.branch_code] = [];
                     branchShiftsCache[s.branch_code].push({
@@ -2206,13 +2228,28 @@ async function loadScheduler() {
                         sort_order: s.sort_order
                     });
                 });
+            } else {
+                const shiftsSource = template?.branch_shifts_snapshot || {};
+                Object.keys(shiftsSource).forEach(branchCode => {
+                    branchShiftsCache[branchCode] = shiftsSource[branchCode].map(s => ({
+                        shift_name: s.shift_name,
+                        time_start: s.time_start,
+                        time_end: s.time_end,
+                        sort_order: s.sort_order
+                    }));
+                });
             }
             
-            // Sort shifts by sort_order (and time_start for opening priority)
+            // Sort shifts by start time, then end time (Closing Shift last)
             Object.keys(branchShiftsCache).forEach(branch => {
                 branchShiftsCache[branch].sort((a, b) => {
-                    if (a.sort_order !== b.sort_order) return (a.sort_order || 0) - (b.sort_order || 0);
-                    return (a.time_start || '').localeCompare(b.time_start || '');
+                    const startA = (a.time_start || '').slice(0, 5);
+                    const startB = (b.time_start || '').slice(0, 5);
+                    if (startA !== startB) return startA.localeCompare(startB);
+                    const endA = (a.time_end || '').slice(0, 5);
+                    const endB = (b.time_end || '').slice(0, 5);
+                    if (endA !== endB) return endA.localeCompare(endB);
+                    return (a.sort_order || 0) - (b.sort_order || 0);
                 });
             });
 
@@ -2239,6 +2276,29 @@ async function loadScheduler() {
                 });
             });
 
+            // Fetch branches
+            const branchesRes = await fetch('/api/metzeler/turks/branches', { headers: authHeader() });
+            let allBranchesData;
+            try {
+                allBranchesData = await branchesRes.json();
+            } catch (err) {
+                console.error('Failed to load branches:', err);
+                allBranchesData = [];
+            }
+            const allBranches = Array.isArray(allBranchesData)
+                ? allBranchesData
+                : (allBranchesData && allBranchesData.branches || allBranchesData.data || []);
+            latestBranches = allBranches;
+            const activeBranches = latestBranches.filter(b => b.status === 'Active').map(b => ({ branchCode: b.branch_code, branchName: b.branch_name, tubrid: getTuBrIDNumber(b.branch_code), createdAt: b.created_at })).sort((a, b) => {
+                const ta = getTuBrIDNumber(a.tubrid);
+                const tb = getTuBrIDNumber(b.tubrid);
+                if (ta !== tb) return ta - tb;
+                return new Date(a.createdAt) - new Date(b.createdAt);
+            });
+
+            branchNames = {};
+            allBranches.forEach(b => { branchNames[b.branch_code] = b.branch_name; });
+
             // Generate date array
             currentDateRange.dates = generateDateArray(dateStart, dateEnd);
 
@@ -2252,15 +2312,10 @@ async function loadScheduler() {
                 branchMap[branchCode].push(emp);
             });
 
-            // Get branch names
-            const branchesRes = await fetch('/api/metzeler/turks/branches', { headers: authHeader() });
-            const allBranches = await branchesRes.json();
-            branchNames = {};
-            allBranches.forEach(b => { branchNames[b.branch_code] = b.branch_name; });
 
             // Render roster and grid
-            renderRoster();
-            renderGrid();
+            renderRoster(latestBranches);
+            renderGrid(latestBranches);
             
             schedulerStatus.textContent = template 
                 ? `Loaded template: ${savedSchedule.length} assignments for ${currentDateRange.dates.length} days`
@@ -2293,37 +2348,99 @@ function getDayName(d) {
         return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
     }
 
-    function renderRoster() {
+    // Extract TuBrID number from branch code, e.g. "TuBrID-1" -> 1. Default to high number if absent.
+    function getTuBrIDNumber(branchCode) {
+        if (!branchCode) return 9999;
+        if (typeof branchCode === 'number') return branchCode;
+        const match = String(branchCode).match(/TuBrID-\d+/i);
+        return match ? parseInt(match[0].split('-')[1], 10) : 9999;
+    }
+
+    function getLastName(employeeName) {
+        if (!employeeName) return '';
+        const parts = String(employeeName).trim().split(/\s+/);
+        return parts.length ? parts[parts.length - 1] : '';
+    }
+
+    const EMPLOYEE_COLOR_PALETTE = [
+        { background: '#2563eb', color: '#ffffff', darkText: false }, // Blue
+        { background: '#22c55e', color: '#1a1f2e', darkText: true }, // Green
+        { background: '#dc2626', color: '#ffffff', darkText: false }, // Red
+        { background: '#facc15', color: '#1a1f2e', darkText: true }, // Yellow
+        { background: '#ffffff', color: '#1a1f2e', darkText: true, border: '1px solid #cbd5e1' }, // White
+        { background: '#9333ea', color: '#ffffff', darkText: false }, // Purple
+        { background: '#f97316', color: '#1a1f2e', darkText: true }, // Orange
+        { background: '#14b8a6', color: '#1a1f2e', darkText: true }, // Teal
+        { background: '#ec4899', color: '#1a1f2e', darkText: true }, // Pink
+        { background: '#06b6d4', color: '#1a1f2e', darkText: true }, // Cyan
+        { background: '#84cc16', color: '#1a1f2e', darkText: true }, // Lime
+        { background: '#92400e', color: '#ffffff', darkText: false }, // Brown
+        { background: '#64748b', color: '#ffffff', darkText: false }, // Gray
+        { background: '#1e3a8a', color: '#ffffff', darkText: false }, // Navy
+        { background: '#7f1d1d', color: '#ffffff', darkText: false }, // Maroon
+        { background: '#ca8a04', color: '#1a1f2e', darkText: true }, // Gold
+        { background: '#dbeafe', color: '#1a1f2e', darkText: true }, // Light Blue
+        { background: '#dcfce7', color: '#1a1f2e', darkText: true }, // Light Green
+        { background: '#fee2e2', color: '#1a1f2e', darkText: true }, // Light Red
+        { background: '#fef9c3', color: '#1a1f2e', darkText: true } // Light Yellow
+    ];
+
+    let employeeColorMap = null;
+    let employeeColorMapSource = null;
+
+    function buildEmployeeColorMap() {
+        const map = new Map();
+        const sorted = [...allEmployees].sort((a, b) => Number(a.id ?? a.employee_id ?? 0) - Number(b.id ?? b.employee_id ?? 0));
+        sorted.forEach((emp, index) => {
+            const color = EMPLOYEE_COLOR_PALETTE[index % EMPLOYEE_COLOR_PALETTE.length];
+            if (emp.id !== undefined && emp.id !== null) map.set(Number(emp.id), color);
+            if (emp.employee_id !== undefined && emp.employee_id !== null) map.set(Number(emp.employee_id), color);
+        });
+        return map;
+    }
+
+    function getEmployeeColor(employeeId) {
+        if (!employeeColorMap || employeeColorMapSource !== allEmployees) {
+            employeeColorMap = buildEmployeeColorMap();
+            employeeColorMapSource = allEmployees;
+        }
+        return employeeColorMap.get(Number(employeeId)) || EMPLOYEE_COLOR_PALETTE[0];
+    }
+
+    function renderRoster(allBranches = []) {
         if (!schedulerRosterBody) return;
-        
+
         // Build HTML grouped by branch
         let html = '';
-        const sortedBranchCodes = Object.keys(branchMap).sort((a, b) => {
-            const nameA = branchNames[a] || a;
-            const nameB = branchNames[b] || b;
-            return nameA.localeCompare(nameB);
+
+        const activeBranches = allBranches.filter(b => b.status === 'Active').map(b => ({ branchCode: b.branch_code, branchName: b.branch_name, tubrid: getTuBrIDNumber(b.branch_code), createdAt: b.created_at })).sort((a, b) => {
+            const ta = getTuBrIDNumber(a.tubrid);
+            const tb = getTuBrIDNumber(b.tubrid);
+            if (ta !== tb) return ta - tb;
+            return new Date(a.createdAt) - new Date(b.createdAt);
         });
-        
-        sortedBranchCodes.forEach(branchCode => {
-            const employees = branchMap[branchCode].sort((a, b) => a.employee_name.localeCompare(b.employee_name));
-            const branchName = branchNames[branchCode] || branchCode;
+
+        activeBranches.forEach(branchInfo => {
+            const { branchCode, branchName, tubrid, createdAt } = branchInfo;
+
             
             // Branch header
             html += `
-                <tr class="roster-branch-header" style="background: #f1f5f9;">
-                    <td colspan="2" style="padding: 8px 4px; font-size: 12px; font-weight: 600; color: #334155; border-bottom: 2px solid #e2e8f0;">
+                <tr class="roster-branch-header" style="background: #e2e8f0;">
+                    <td colspan="2" style="padding: 10px 6px; font-size: 15px; font-weight: 700; color: #0f172a; border-bottom: 2px solid #94a3b8;">
                         ${branchName} (${branchCode})
                     </td>
                 </tr>
             `;
             
             // Employees in this branch
-            employees.forEach(emp => {
+            (branchMap[branchCode] || []).forEach(emp => {
                 const dutyCount = employeeDutyCounts[emp.id] || 0;
+                const empColor = getEmployeeColor(emp.id);
                 html += `
-                    <tr class="roster-row" data-emp-id="${emp.id}" draggable="true" style="cursor: grab;">
-                        <td style="padding: 6px 4px; font-size: 13px; text-align: left;">${emp.employee_name}</td>
-                        <td style="padding: 6px 4px; font-size: 13px; text-align: center; font-weight: 600; color: #2563eb;">${dutyCount}</td>
+                    <tr class="roster-row" data-emp-id="${emp.id}" draggable="true" style="cursor: grab; background: ${empColor.background}; color: ${empColor.color}; ${empColor.border ? `box-shadow: inset 3px 0 0 ${empColor.border};` : ''}">
+                        <td style="padding: 6px 4px 6px 20px; font-size: 13px; text-align: left;">${getLastName(emp.employee_name)}</td>
+                        <td style="padding: 6px 4px 6px 12px; font-size: 13px; text-align: center; font-weight: 600; color: ${empColor.color};">${dutyCount}</td>
                     </tr>
                 `;
             });
@@ -2356,6 +2473,7 @@ function getDayName(d) {
             // Rebuild branch map
             const branchRes = await fetch('/api/metzeler/turks/branches', { headers: token ? { 'Authorization': `Bearer ${token}` } : {} });
             const allBranches = await branchRes.json();
+            latestBranches = allBranches;
             branchNames = {};
             allBranches.forEach(b => { branchNames[b.branch_code] = b.branch_name; });
             
@@ -2367,19 +2485,21 @@ function getDayName(d) {
                 branchMap[branchCode].push(emp);
             });
             
-            renderRoster();
+            renderRoster(latestBranches);
         } catch (err) {
             console.error('Refresh scheduler roster error:', err);
         }
     }
 
 function filterRoster(query) {
+        let warnings = [];
         if (!schedulerRosterBody) return;
         const q = query.toLowerCase();
         
         // Filter employee rows
         schedulerRosterBody.querySelectorAll('.roster-row').forEach(row => {
-            const name = row.querySelector('td').textContent.toLowerCase();
+            const emp = allEmployees.find(e => e.id === parseInt(row.dataset.empId));
+            const name = (emp ? emp.employee_name : row.querySelector('td').textContent).toLowerCase();
             row.style.display = name.includes(q) ? '' : 'none';
         });
         
@@ -2396,19 +2516,57 @@ function filterRoster(query) {
         });
     }
 
-    async function renderGrid() {
-        if (!schedulerGrid) return;
-        
+    async function renderGrid(latestBranches = []) {
         // Fetch branches in created_at order
         const token = localStorage.getItem('goldenfield_auth_token');
         const branchesRes = await fetch('/api/metzeler/turks/branches', { headers: token ? { 'Authorization': `Bearer ${token}` } : {} });
         const allBranches = await branchesRes.json();
-        const activeBranches = allBranches.filter(b => b.status === 'Active').sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+        latestBranches = allBranches;
+        const activeBranches = latestBranches.filter(b => b.status === 'Active')
+            .map(b => ({ branchCode: b.branch_code, branchName: b.branch_name, tubrid: getTuBrIDNumber(b.branch_code), createdAt: b.created_at }))
+            .sort((a, b) => {
+                const ta = getTuBrIDNumber(a.tubrid);
+                const tb = getTuBrIDNumber(b.tubrid);
+                if (ta !== tb) return ta - tb;
+                return new Date(a.createdAt) - new Date(b.createdAt);
+            });
+
+        // Build the shift map used for rendering from the current branch shifts.
+        // This keeps the matrix visible even when the shared cache is empty or
+        // stale in the render closure.
+        let shiftsByBranch = branchShiftsCache;
+        const cacheHasAllActiveBranches = activeBranches.every(b =>
+            Array.isArray(shiftsByBranch[b.branchCode]) && shiftsByBranch[b.branchCode].length > 0
+        );
+        if (!cacheHasAllActiveBranches) {
+            const shiftsRes2 = await fetch('/api/metzeler/turks/branch-shifts/all', { headers: token ? { 'Authorization': `Bearer ${token}` } : {} });
+            if (shiftsRes2.ok) {
+                const allShifts2 = await shiftsRes2.json();
+                shiftsByBranch = {};
+                allShifts2.forEach(s => {
+                    if (!shiftsByBranch[s.branch_code]) shiftsByBranch[s.branch_code] = [];
+                    shiftsByBranch[s.branch_code].push({
+                        shift_name: s.shift_name,
+                        time_start: s.time_start,
+                        time_end: s.time_end,
+                        sort_order: s.sort_order
+                    });
+                });
+                branchShiftsCache = shiftsByBranch;
+            }
+        }
+
+        // Build grid HTML using CSS Grid
         
-// Build grid HTML using CSS Grid
         const dates = currentDateRange.dates;
         const numDateCols = dates.length;
-        
+
+        // Ensure the grid container exists before rendering
+        if (!schedulerGrid) {
+            schedulerGrid = document.createElement('div');
+            schedulerGrid.id = 'scheduler-grid';
+        }
+
         let html = `
             <style>
                 .scheduler-grid { 
@@ -2433,9 +2591,8 @@ function filterRoster(query) {
                 .drop-zone.understaffed { background: #fff7ed; }
                 .drop-zone.overstaffed { background: #fef2f2; }
                 .drop-zone.full { background: #f0fdf4; }
-                .employee-block { background: #3b82f6; color: white; padding: 1px 4px; border-radius: 2px; margin-bottom: 1px; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; display: flex; justify-content: space-between; align-items: center; max-width: 100%; }
-                .employee-block:hover { background: #2563eb; }
-                .employee-block .remove-btn { background: rgba(255,255,255,0.2); border: none; color: white; padding: 0 3px; border-radius: 2px; cursor: pointer; font-size: 9px; line-height: 1; margin-left: 2px; }
+                .employee-block { background: var(--emp-bg, #3b82f6); color: var(--emp-fg, white); padding: 1px 4px; border-radius: 2px; margin-bottom: 1px; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; display: flex; justify-content: space-between; align-items: center; max-width: 100%; }
+                .employee-block:hover { filter: brightness(0.92); }
                 .headcount-badge { display: inline-block; padding: 1px 4px; border-radius: 2px; font-size: 9px; font-weight: 600; margin-left: 2px; white-space: nowrap; }
                 .headcount-badge.ok { background: #dcfce7; color: #166534; }
                 .headcount-badge.warn { background: #ffedd5; color: #9a3412; }
@@ -2464,14 +2621,22 @@ function filterRoster(query) {
         // Branch sections
         const branchColors = ['#fef9c3', '#dcfce7', '#dbeafe', '#fce7f3', '#fef3c7', '#e0e7ff', '#fde68a'];
         
-        activeBranches.forEach((branch, branchIdx) => {
-            const shifts = branchShiftsCache[branch.branch_code] || [];
+activeBranches.forEach((branch, branchIdx) => {
+            const shifts = (shiftsByBranch[branch.branchCode] || []).slice().sort((a, b) => {
+                const startA = (a.time_start || '').slice(0, 5);
+                const startB = (b.time_start || '').slice(0, 5);
+                if (startA !== startB) return startA.localeCompare(startB);
+                const endA = (a.time_end || '').slice(0, 5);
+                const endB = (b.time_end || '').slice(0, 5);
+                if (endA !== endB) return endA.localeCompare(endB);
+                return (a.sort_order || 0) - (b.sort_order || 0);
+            });
             if (shifts.length === 0) return; // Skip branches without shifts
             
             const branchColor = branchColors[branchIdx % branchColors.length];
             
             // Branch header spanning all date columns
-            html += `<div class="scheduler-cell branch-header" style="grid-column: 1 / -1; background: ${branchColor};">${branch.branch_name} (${branch.branch_code})</div>`;
+            html += `<div class="scheduler-cell branch-header" style="grid-column: 1 / -1; background: ${branchColor};">${branch.branchName} (${branch.branchCode})</div>`;
             
 // Shift rows
             shifts.forEach(shift => {
@@ -2483,13 +2648,13 @@ function filterRoster(query) {
 // Date cells for this shift
                 dates.forEach((d, i) => {
                     const dateStr = formatDate(d);
-                    const key = `${dateStr}|${branch.branch_code}|${shift.shift_name}`;
+                    const key = `${dateStr}|${branch.branchCode}|${shift.shift_name}`;
                     const assigned = scheduleAssignments[key] || [];
                     
                     // Get required headcount from tempScheduleData or branch-staff-day
                     let required = 0;
                     if (window.tempScheduleData) {
-                        const match = window.tempScheduleData.find(s => s.branch_code === branch.branch_code && s.date === dateStr);
+                        const match = window.tempScheduleData.find(s => s.branch_code === branch.branchCode && s.date === dateStr);
                         if (match) required = match.pax;
                     }
                     
@@ -2508,14 +2673,14 @@ function filterRoster(query) {
                     else if (actual > required) cellClass += ' overstaffed';
                     else if (required > 0 && actual === required) cellClass += ' full';
                     
-                    html += `<div class="${cellClass}" data-date="${dateStr}" data-branch="${branch.branch_code}" data-shift="${shift.shift_name}" data-required="${required}">`;
+                    html += `<div class="${cellClass}" data-date="${dateStr}" data-branch="${branch.branchCode}" data-shift="${shift.shift_name}" data-required="${required}">`;
                     
                     // Render all assigned employees (up to 4)
                     assigned.forEach(emp => {
+                        const empColor = getEmployeeColor(emp.employee_id);
                         html += `
-                            <div class="employee-block" data-key="${key}" data-emp-id="${emp.employee_id}">
-                                ${emp.employee_name}
-                                <button class="remove-btn" data-key="${key}" data-emp-id="${emp.employee_id}">×</button>
+                            <div class="employee-block ${empColor.darkText ? 'dark-text' : ''}" data-key="${key}" data-emp-id="${emp.employee_id}" style="--emp-bg: ${empColor.background}; --emp-fg: ${empColor.color}; ${empColor.border ? `border: ${empColor.border};` : ''}">
+                                ${getLastName(emp.employee_name)}
                             </div>
                         `;
                     });
@@ -2529,7 +2694,7 @@ function filterRoster(query) {
             });
         });
 
-        html += `</div>`;
+html += `</div>`;
         schedulerGrid.innerHTML = html;
 
         // Bind drop zone events
@@ -2555,7 +2720,8 @@ function filterRoster(query) {
                 zone.classList.remove('drag-over');
                 
                 try {
-const emp = JSON.parse(e.dataTransfer.getData('text/plain'));
+                    const raw = e.dataTransfer.getData('text/plain');
+                    let emp = typeof raw === 'string' ? JSON.parse(raw) : raw;
                     const date = zone.dataset.date;
                     const branch = zone.dataset.branch;
                     const shift = zone.dataset.shift;
@@ -2577,30 +2743,20 @@ const emp = JSON.parse(e.dataTransfer.getData('text/plain'));
                         return;
                     }
                     
-                    // Check double-booking: same employee, same date, different branch
+                    // Prevent duplicate assignment: one employee per day across all branches/shifts
                     const existingKey = Object.keys(scheduleAssignments).find(k => {
                         const [d, b, s] = k.split('|');
                         const assignments = scheduleAssignments[k];
                         return d === date && Array.isArray(assignments) && assignments.some(a => a.employee_id === emp.id);
                     });
-                    
+
                     if (existingKey) {
-                        const [, existingBranch] = existingKey.split('|');
-                        if (existingBranch !== branch) {
-                            const confirmMove = confirm(`${emp.employee_name} is already assigned to ${existingBranch} on ${date}. Move to ${branch}?`);
-                            if (!confirmMove) return;
-                            // Remove from existing
-                            const existingAssignments = scheduleAssignments[existingKey];
-                            const idx = existingAssignments.findIndex(a => a.employee_id === emp.id);
-                            if (idx !== -1) {
-                                existingAssignments.splice(idx, 1);
-                                employeeDutyCounts[emp.id] = Math.max(0, (employeeDutyCounts[emp.id] || 1) - 1);
-                                if (existingAssignments.length === 0) delete scheduleAssignments[existingKey];
-                            }
-                        }
+                        const [existingDate, existingBranch, existingShift] = existingKey.split('|');
+                        alert(`${emp.employee_name} is already assigned to ${existingShift} on ${existingDate}. An employee can only be assigned once per day.`);
+                        return;
                     }
                     
-                    // Check request-off
+                    // Check request-off: requests indicate availability/preference only, never authorize transfer
                     const requestOff = window.employeeRequestsList?.some(r => 
                         r.employee_id === emp.id && r.request_date === date
                     );
@@ -2609,6 +2765,13 @@ const emp = JSON.parse(e.dataTransfer.getData('text/plain'));
                         if (!confirmOff) return;
                     }
                     
+                    // Enforce Employee Department Rule (hard constraint, zero exceptions): only assign shifts within the employee's assigned home department/branch
+                    const empRecord = allEmployees.find(e => e.id === emp.id);
+                    if (!empRecord || empRecord.employee_department !== branch) {
+                        warnings.push({cellKey: cellKey, employeeId: emp.id, reason: 'Assignment placed outside employee\'s assigned department'});
+                        return;
+                    }
+
                     // Add assignment to array
                     if (!scheduleAssignments[cellKey]) scheduleAssignments[cellKey] = [];
                     scheduleAssignments[cellKey].push({
@@ -2617,11 +2780,11 @@ const emp = JSON.parse(e.dataTransfer.getData('text/plain'));
                         employee_name: emp.employee_name,
                         department: emp.employee_department
                     });
-                    
+
                     // Update duty count
                     employeeDutyCounts[emp.id] = (employeeDutyCounts[emp.id] || 0) + 1;
-                    
-                    renderRoster();
+
+                    renderRoster(latestBranches);
                     renderGrid();
                 } catch (err) {
                     console.error('Drop error:', err);
@@ -2629,30 +2792,9 @@ const emp = JSON.parse(e.dataTransfer.getData('text/plain'));
             });
         });
         
-// Bind remove buttons
-        schedulerGrid.querySelectorAll('.remove-btn').forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                const key = btn.dataset.key;
-                const empId = parseInt(btn.dataset.empId);
-                const assignments = scheduleAssignments[key];
-                if (assignments && Array.isArray(assignments)) {
-                    const idx = assignments.findIndex(a => a.employee_id === empId);
-                    if (idx !== -1) {
-                        assignments.splice(idx, 1);
-                        employeeDutyCounts[empId] = Math.max(0, (employeeDutyCounts[empId] || 1) - 1);
-                        if (assignments.length === 0) delete scheduleAssignments[key];
-                        renderRoster();
-                        renderGrid();
-                    }
-                }
-            });
-        });
-
-        // Click employee name/block to remove
+// Click employee name/block to remove assignment
         schedulerGrid.querySelectorAll('.employee-block').forEach(block => {
-            block.addEventListener('click', (e) => {
-                if (e.target.classList.contains('remove-btn')) return;
+            block.addEventListener('click', () => {
                 const key = block.dataset.key;
                 const empId = parseInt(block.dataset.empId);
                 const assignments = scheduleAssignments[key];
@@ -2662,13 +2804,15 @@ const emp = JSON.parse(e.dataTransfer.getData('text/plain'));
                         assignments.splice(idx, 1);
                         employeeDutyCounts[empId] = Math.max(0, (employeeDutyCounts[empId] || 1) - 1);
                         if (assignments.length === 0) delete scheduleAssignments[key];
-                        renderRoster();
-                        renderGrid();
+                        renderRoster(latestBranches);
+                        renderGrid(latestBranches);
                     }
                 }
             });
         });
     }
+
+    // Verify every assignment in turks_final_schedule satisfies assignment.department_id === employee.assigned_department_id (and normalized branch name); remove/unassign any row that fails instead of relocating the employee
 
     async function saveScheduler() {
         if (!currentDateRange) {
@@ -2676,7 +2820,7 @@ const emp = JSON.parse(e.dataTransfer.getData('text/plain'));
             return;
         }
         
-const scheduleData = [];
+    const scheduleData = [];
         Object.entries(scheduleAssignments).forEach(([key, assignments]) => {
             const [date, branch, shift] = key.split('|');
             if (Array.isArray(assignments)) {
@@ -2694,29 +2838,45 @@ const scheduleData = [];
             }
         });
         
-if (scheduleData.length === 0) {
-            alert('No assignments to save');
-            return;
-        }
-        
         schedulerStatus.textContent = 'Saving...';
         
         try {
             const token = localStorage.getItem('goldenfield_auth_token');
             
-            // Save to final-schedule
-            const res = await fetch('/api/metzeler/turks/final-schedule', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...(token ? { 'Authorization': `Bearer ${token}` } : {})
-                },
-                body: JSON.stringify({ schedule: scheduleData })
-            });
+            // Clear existing saved schedule for this date range first (so cleared grid saves as blank)
+            if (currentDateRange) {
+                const deleteRes = await fetch(`/api/metzeler/turks/final-schedule?dateStart=${currentDateRange.start}&dateEnd=${currentDateRange.end}`, {
+                    method: 'DELETE',
+                    headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+                });
+                if (!deleteRes.ok) {
+                    const err = await deleteRes.json().catch(() => ({}));
+                    throw new Error(err.error || 'Failed to clear existing schedule');
+                }
+            }
             
-            if (!res.ok) {
-                const err = await res.json();
-                throw new Error(err.error || 'Failed to save schedule');
+            if (scheduleData.length === 0) {
+                await loadScheduler();
+                schedulerStatus.textContent = 'Schedule cleared successfully';
+                alert('All schedules cleared successfully!');
+                return;
+            }
+
+            // Save to final-schedule
+            if (scheduleData.length > 0) {
+                const res = await fetch('/api/metzeler/turks/final-schedule', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+                    },
+                    body: JSON.stringify({ schedule: scheduleData })
+                });
+
+                if (!res.ok) {
+                    const err = await res.json();
+                    throw new Error(err.error || 'Failed to save schedule');
+                }
             }
             
             // Also update template with current assignments
@@ -2734,7 +2894,7 @@ if (scheduleData.length === 0) {
                         sort_order: s.sort_order
                     });
                 });
-                
+
                 // Build pax requirements from current grid state
                 const paxRequirements = [];
                 Object.entries(scheduleAssignments).forEach(([key, assignments]) => {
@@ -2747,7 +2907,7 @@ if (scheduleData.length === 0) {
                         });
                     }
                 });
-                
+
                 await fetch('/api/metzeler/turks/schedule-templates', {
                     method: 'POST',
                     headers: {
@@ -2758,7 +2918,7 @@ if (scheduleData.length === 0) {
                         dateStart: currentDateRange.start,
                         dateEnd: currentDateRange.end,
                         paxRequirements: paxRequirements,
-                        employeeRequests: [], // Don't overwrite original requests
+                        employeeRequests: [],
                         branchShiftsSnapshot: branchShiftsSnapshot
                     })
                 });
@@ -2780,8 +2940,8 @@ if (scheduleData.length === 0) {
         
         scheduleAssignments = {};
         employeeDutyCounts = {};
-        renderRoster();
-        renderGrid();
+        renderRoster(latestBranches);
+        renderGrid(latestBranches);
         schedulerStatus.textContent = 'Grid cleared (saved data preserved)';
     }
 

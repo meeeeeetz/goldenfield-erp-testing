@@ -74,13 +74,14 @@ ModuleComponents['hr-employees'] = (container) => {
         <div id="view-all-employees-modal" class="modal" style="display:none; align-items: flex-start; padding-top: 20px; overflow-y: auto;">
             <div class="modal-content" style="max-width: 1400px; width: 95%; max-height: 85vh; overflow-y: auto;">
                 <div class="modal-header-row">
-                    <h3>All Active Employees</h3>
+                    <h3>All Employees</h3>
                     <button class="modal-close-btn" id="close-view-all-employees-modal">&times;</button>
                 </div>
                 <div style="overflow-x: auto;">
                     <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
                         <thead>
                             <tr style="background: #f4f4f4; border-bottom: 2px solid #ddd;">
+                                <th style="padding: 8px 6px; text-align: left; border: 1px solid #ddd;">Status</th>
                                 <th class="sortable" data-sort="employee_id" style="padding: 8px 6px; text-align: left; border: 1px solid #ddd; cursor: pointer;">Employee ID <span class="sort-arrow">&#8645;</span></th>
                                 <th class="sortable" data-sort="last_name" style="padding: 8px 6px; text-align: left; border: 1px solid #ddd; cursor: pointer;">Last Name <span class="sort-arrow">&#8645;</span></th>
                                 <th class="sortable" data-sort="first_name" style="padding: 8px 6px; text-align: left; border: 1px solid #ddd; cursor: pointer;">First Name <span class="sort-arrow">&#8645;</span></th>
@@ -1218,7 +1219,7 @@ function initializeModule(contentArea) {
         const statusFilter = filterStatus || currentEmployeeFilter || 'active';
         const apiUrl = statusFilter === 'inactive'
             ? '/api/employee-profiles/all?status=inactive'
-            : '/api/employee-profiles/summary';
+            : '/api/employee-profiles/summary?status=active';
 
         try {
             const [empRes, totalsRes, totalsByEmpRes, thirteenthRes] = await Promise.all([
@@ -1344,13 +1345,13 @@ function initializeModule(contentArea) {
 
        const loadViewAllEmployees = async () => {
            if (!viewAllTbody) return;
-           viewAllTbody.innerHTML = '<tr><td colspan="15" style="padding: 20px; text-align: center; color: #64748b;">Loading employees...</td></tr>';
+           viewAllTbody.innerHTML = '<tr><td colspan="16" style="padding: 20px; text-align: center; color: #64748b;">Loading employees...</td></tr>';
            try {
                const res = await fetch('/api/employee-profiles/all-active');
                if (!res.ok) throw new Error('Failed to load employees');
                const employees = await res.json();
                if (!Array.isArray(employees) || employees.length === 0) {
-                   viewAllTbody.innerHTML = '<tr><td colspan="15" style="padding: 20px; text-align: center; color: #64748b;">No active employees found.</td></tr>';
+                   viewAllTbody.innerHTML = '<tr><td colspan="16" style="padding: 20px; text-align: center; color: #64748b;">No active employees found.</td></tr>';
                    return;
                }
                viewAllTbody.innerHTML = employees.map(emp => {
@@ -1363,9 +1364,12 @@ function initializeModule(contentArea) {
                    const pagibigLoan = emp.pagibig_loan_amount ? parseFloat(emp.pagibig_loan_amount).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '-';
                    const sickLeave = emp.yearly_sick_leave != null ? emp.yearly_sick_leave : '-';
                    const vacationLeave = emp.yearly_vacation_leave != null ? emp.yearly_vacation_leave : '-';
-                   return `
-                       <tr style="border-bottom: 1px solid #eee;">
-                           <td style="padding: 6px; border: 1px solid #ddd;">${emp.employee_id || '-'}</td>
+const isActive = (emp.employment_status || '').toLowerCase() === 'active';
+                    const statusPill = `<span style="display:inline-block;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:600;color:#fff;background:${isActive ? '#16a34a' : '#dc2626'};">${isActive ? 'Active' : 'Inactive'}</span>`;
+                    return `
+                        <tr style="border-bottom: 1px solid #eee;">
+                            <td style="padding: 6px; border: 1px solid #ddd;">${statusPill}</td>
+                            <td style="padding: 6px; border: 1px solid #ddd;">${emp.employee_id || '-'}</td>
                            <td style="padding: 6px; border: 1px solid #ddd;">${emp.last_name || '-'}</td>
                            <td style="padding: 6px; border: 1px solid #ddd;">${emp.first_name || '-'}</td>
                            <td style="padding: 6px; border: 1px solid #ddd;">${emp.middle_name || '-'}</td>
@@ -1385,7 +1389,7 @@ function initializeModule(contentArea) {
                }).join('');
            } catch (err) {
                console.error('Failed to load view all employees:', err);
-               viewAllTbody.innerHTML = '<tr><td colspan="15" style="padding: 20px; text-align: center; color: #999;">Failed to load employees.</td></tr>';
+               viewAllTbody.innerHTML = '<tr><td colspan="16" style="padding: 20px; text-align: center; color: #999;">Failed to load employees.</td></tr>';
            }
        };
 
@@ -1419,7 +1423,7 @@ function initializeModule(contentArea) {
             if (!viewAllSortState.col) return;
             
             const rows = Array.from(tbody.querySelectorAll('tr'));
-            const colMap = { employee_id: 0, last_name: 1, first_name: 2, salary_amount: 4, department: 6 };
+            const colMap = { employee_id: 1, last_name: 2, first_name: 3, salary_amount: 5, department: 7 };
             const colIndex = colMap[viewAllSortState.col];
             if (colIndex === undefined) return;
             

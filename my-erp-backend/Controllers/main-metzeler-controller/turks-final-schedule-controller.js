@@ -47,7 +47,19 @@ class TurksFinalScheduleController {
 
     async getByDateRange(dateStart, dateEnd) {
         const query = `
-            SELECT * FROM turks_final_schedule
+            SELECT
+                id,
+                TO_CHAR(schedule_date, 'YYYY-MM-DD') AS schedule_date,
+                branch_code,
+                shift_name,
+                employee_id,
+                employee_code,
+                employee_name,
+                department,
+                created_by,
+                created_at,
+                updated_at
+            FROM turks_final_schedule
             WHERE schedule_date BETWEEN $1 AND $2
             ORDER BY schedule_date, branch_code, shift_name
         `;
